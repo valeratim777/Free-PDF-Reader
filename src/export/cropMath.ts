@@ -32,14 +32,8 @@ export function isEmptyCrop(c: CropInsets | undefined): boolean {
  * reports it). Returned in the same coordinates, ready for /CropBox.
  */
 export function croppedBox(view: Box, rotation: number, crop: CropInsets): Box {
-  const c = clampInsets(crop);
-  const turn = (((Math.round(rotation / 90) * 90) % 360) + 360) % 360;
-  // Visual edge → page edge (left/top/right/bottom of the unrotated page).
-  let left: number, top: number, right: number, bottom: number;
-  if (turn === 90) [left, top, right, bottom] = [c.t, c.r, c.b, c.l];
-  else if (turn === 180) [left, top, right, bottom] = [c.r, c.b, c.l, c.t];
-  else if (turn === 270) [left, top, right, bottom] = [c.b, c.l, c.t, c.r];
-  else [left, top, right, bottom] = [c.l, c.t, c.r, c.b];
+  const c = pageEdges(clampInsets(crop), rotation);
+  const { l: left, t: top, r: right, b: bottom } = c;
   const x1 = Math.min(view[0], view[2]);
   const x2 = Math.max(view[0], view[2]);
   const y1 = Math.min(view[1], view[3]);
@@ -47,4 +41,26 @@ export function croppedBox(view: Box, rotation: number, crop: CropInsets): Box {
   const w = x2 - x1;
   const h = y2 - y1;
   return [x1 + w * left, y1 + h * bottom, x2 - w * right, y2 - h * top];
+}
+
+/** Quarter turn (0, 90, 180, 270) of any angle. */
+function quarter(rotation: number): number {
+  return (((Math.round(rotation / 90) * 90) % 360) + 360) % 360;
+}
+
+/** Visual margins → margins of the unrotated page (l/t/r/b of the page as stored). */
+export function pageEdges(c: CropInsets, rotation: number): CropInsets {
+  const turn = quarter(rotation);
+  if (turn === 90) return { l: c.t, t: c.r, r: c.b, b: c.l };
+  if (turn === 180) return { l: c.r, t: c.b, r: c.l, b: c.t };
+  if (turn === 270) return { l: c.b, t: c.l, r: c.t, b: c.r };
+  return { ...c };
+}
+
+/**
+ * The same cut, seen on the page before the user turned it by `turn` degrees:
+ * margins of a page shown upright with its own rotation only.
+ */
+export function unturnInsets(c: CropInsets, turn: number): CropInsets {
+  return pageEdges(c, turn);
 }

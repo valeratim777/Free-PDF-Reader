@@ -36,6 +36,8 @@ import {
   Eye,
   Lightbulb,
   ScanLine,
+  ScanText,
+  Crop,
 } from 'lucide';
 import { store } from './store';
 import { getLang, langSetting, LANGS, setLang, t } from './i18n';
@@ -63,6 +65,8 @@ import { takeSnapshot } from './features/snapshot';
 import { compressDialog } from './features/compress';
 import { translateDialog } from './features/translate';
 import { scanDocument } from './features/scan';
+import { ocrDialog } from './features/ocr';
+import { cropDialog } from './features/cropPages';
 import { bookmarkedPages, isBookmarked, toggleBookmark } from './features/bookmarks';
 import { checkForUpdates, isInstalledApp } from './features/update';
 import { clearPages, pageInfo } from './pages';
@@ -1117,6 +1121,8 @@ export class App {
         { label: t('downloadFlattened'), icon: FileText, action: () => void this.saveFlattened() },
         { label: t('exportImages'), icon: FileImage, action: () => void exportImagesDialog(this.viewer.current) },
         { label: t('exportText'), icon: FileText, action: () => void exportText() },
+        { label: t('ocrMenu'), icon: ScanText, action: () => void ocrDialog(this.viewer.current) },
+        { label: t('cropMenu'), icon: Crop, action: () => void cropDialog(this.viewer.current) },
         { section: t('secView'), label: t('pagedMode'), icon: BookOpen, action: () => this.togglePaged(), checked: this.viewer.paged },
         { label: t('fullScreenRead'), icon: Maximize2, action: () => this.setImmersive(true) },
         { label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
