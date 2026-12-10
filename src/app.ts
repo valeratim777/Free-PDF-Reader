@@ -44,6 +44,8 @@ import { installGestures } from './viewer/gestures';
 import { Tools, type SnapshotRequest, type Tool } from './annotations/tools';
 import { Sidebar } from './ui/sidebar';
 import { Search } from './ui/search';
+import type { IconNode } from 'lucide';
+import { phoneMenuLayout } from './ui/phoneMenu';
 import { MOD, PropsBar, TOOL_INFO, TopBar, ToolBar, logo } from './ui/toolbar';
 import { helpDialog } from './features/help';
 import { isNativeApp, keepScreenOn, listenForSystemFiles, nativePickPdf, nativeReopen, type SystemFiles } from './features/native';
@@ -1069,14 +1071,14 @@ export class App {
     const hasPicker = 'showSaveFilePicker' in window || native;
     const theme = this.theme();
     const items: MenuItem[] = [
-      { section: t('secFile'), label: t('openPdf'), icon: FolderOpen, hint: `${MOD}O`, action: () => void this.openDialog() },
+      { id: 'open', section: t('secFile'), label: t('openPdf'), icon: FolderOpen, hint: `${MOD}O`, action: () => void this.openDialog() },
     ];
     if (open) {
       items.push(
         { label: t('save'), icon: Save, hint: `${MOD}S`, action: () => void save() },
-        ...(hasPicker ? [{ label: t('saveAs'), icon: Save, hint: `${MOD}Shift+S`, action: () => void save(true) }] : []),
+        ...(hasPicker ? [{ id: 'saveAs', label: t('saveAs'), icon: Save, hint: `${MOD}Shift+S`, action: () => void save(true) }] : []),
         ...(native ? [] : [{ label: t('download'), icon: Download, action: () => void download() }]),
-        ...(canShareFiles() ? [{ label: t('share'), icon: Share2, action: () => void share() }] : []),
+        ...(canShareFiles() ? [{ id: 'share', label: t('share'), icon: Share2, action: () => void share() }] : []),
         { label: t('print'), icon: Printer, hint: `${MOD}P`, action: () => void printDocument() },
       );
     }
@@ -1119,7 +1121,7 @@ export class App {
         { label: t('exportText'), icon: FileText, action: () => void exportText() },
         { section: t('secView'), label: t('pagedMode'), icon: BookOpen, action: () => this.togglePaged(), checked: this.viewer.paged },
         { label: t('fullScreenRead'), icon: Maximize2, action: () => this.setImmersive(true) },
-        { label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
+        { id: 'night', label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
         { label: t('eyeCare'), icon: Eye, action: () => this.toggleEyecare(), checked: document.body.classList.contains('eyecare') },
         { label: t('keepAwake'), icon: Lightbulb, action: () => this.toggleKeepAwake(), checked: this.keepAwake() },
         { label: t('readAloud'), icon: Volume2, action: () => readAloud(this.viewer, this.viewer.scroller.parentElement!) },
@@ -1146,6 +1148,19 @@ export class App {
     if (this.installPrompt) items.push({ label: t('installApp'), icon: MonitorDown, action: () => void this.install() });
     if (isInstalledApp()) items.push({ label: t('checkUpdates'), icon: RefreshCw, action: () => void checkForUpdates(true) });
     items.push({ label: t('about'), icon: Info, action: () => void aboutDialog() });
+    // Later packages: add new items at the END of their section (just before the next `section:` item or, for the
+    // last section, before this line) — the phone layout below picks them up by section without further changes.
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      const secIcon = new Map<string, IconNode>([
+        [t('secFile'), FolderOpen],
+        [t('secDocument'), FileText],
+        [t('secView'), Eye],
+        [t('secHelp'), CircleHelp],
+      ]);
+      // Short menu on phones: at most PHONE_MENU_MAX entries, the rest inside the four sections.
+      openMenu(anchor, phoneMenuLayout(items, ['open', 'saveAs', 'share', 'night'], (title, children) => ({ label: title, icon: secIcon.get(title), children, action: () => {} })));
+      return;
+    }
     openMenu(anchor, items);
   }
 

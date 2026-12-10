@@ -452,6 +452,17 @@ const en = {
   eyeCare: 'Eye comfort',
   fullScreenRead: 'Full screen',
   immersiveHint: 'Tap the page to show the panels again',
+  // ---- phone-ui ----
+  selNote: 'Note',
+  selFind: 'Find',
+  selTranslate: 'Translate',
+  selBarLabel: 'Actions for the selected text',
+  phoneBarLabel: 'Quick actions',
+  translateSelTitle: 'Translate selection',
+  translateSelOnline: 'Translate online',
+  translateSelWorking: 'Translating…',
+  translateSelLang: 'From {from} to {to}',
+  menuBack: 'Back',
 };
 
 export type Key = keyof typeof en;
@@ -897,6 +908,17 @@ const ru: Record<Key, string> = {
   eyeCare: 'Защита глаз',
   fullScreenRead: 'Во весь экран',
   immersiveHint: 'Нажмите на страницу, чтобы вернуть панели',
+  // ---- phone-ui ----
+  selNote: 'Заметка',
+  selFind: 'Найти',
+  selTranslate: 'Перевести',
+  selBarLabel: 'Действия с выделенным текстом',
+  phoneBarLabel: 'Быстрые действия',
+  translateSelTitle: 'Перевод выделенного',
+  translateSelOnline: 'Перевести онлайн',
+  translateSelWorking: 'Перевожу…',
+  translateSelLang: 'С {from} на {to}',
+  menuBack: 'Назад',
 };
 
 const tables: Record<string, Record<Key, string>> = { en, ru };

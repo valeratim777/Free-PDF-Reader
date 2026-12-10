@@ -2915,3 +2915,19 @@ html[data-theme='dark'] body.eyecare #viewer {
   background: var(--accent);
   color: #fff;
 }
+
+/* ---- phone-ui ---- */
+.menu-sub {
+  border-left: 2px solid var(--border);
+  margin: 0 0 4px 16px;
+}
+
+.menu-sub[hidden] {
+  display: none;
+}
+
+.menu-chev {
+  margin-left: auto;
+  color: var(--muted, #6b7280);
+  padding-left: 8px;
+}

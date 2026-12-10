@@ -246,6 +246,10 @@ export interface MenuItem {
   section?: string;
   /** Right-aligned secondary text, e.g. a keyboard shortcut. */
   hint?: string;
+  /** Stable name, used to pick the items the short phone menu keeps on top. */
+  id?: string;
+  /** Turns the item into an expandable group (tap to show/hide the items inside). */
+  children?: MenuItem[];
 }
 
 let menuCleanup: (() => void) | null = null;
@@ -297,29 +301,52 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   dismissToasts('menu');
   document.querySelector('.menu')?.remove();
   const menu = h('div.menu', { role: 'menu' });
+  const place = () => {
+    const r = anchor.getBoundingClientRect();
+    const { left, top } = menuPosition({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }, menu.offsetWidth, menu.offsetHeight, { width: window.innerWidth, height: window.innerHeight }, safeInsets());
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+  };
+  const addItem = (parent: HTMLElement, it: MenuItem, nested: boolean) => {
+    const b = h('button.menu-item', { type: 'button', role: it.children ? 'menuitem' : it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem', disabled: !!it.disabled });
+    if (nested) b.classList.add('menu-nested');
+    if (it.checked !== undefined) b.setAttribute('aria-checked', String(it.checked));
+    b.append(it.icon ? icon(it.icon, 18) : h('span.menu-icon-pad'), h('span.menu-label', {}, it.label));
+    if (it.hint) b.append(h('span.menu-hint', {}, it.hint));
+    if (it.checked) b.append(h('span.menu-check', {}, '✓'));
+    if (it.children) {
+      const sub = h('div.menu-sub', { role: 'group' });
+      sub.hidden = true;
+      const chev = h('span.menu-chev', { 'aria-hidden': 'true' }, '▸');
+      b.append(chev);
+      b.setAttribute('aria-haspopup', 'menu');
+      b.setAttribute('aria-expanded', 'false');
+      for (const c of it.children) addItem(sub, c, true);
+      b.addEventListener('click', () => {
+        sub.hidden = !sub.hidden;
+        b.setAttribute('aria-expanded', String(!sub.hidden));
+        chev.textContent = sub.hidden ? '▸' : '▾';
+        if (!sub.hidden) b.scrollIntoView({ block: 'nearest' });
+        place();
+      });
+      parent.append(b, sub);
+      return;
+    }
+    b.addEventListener('click', () => {
+      cleanup();
+      it.action();
+    });
+    parent.append(b);
+  };
   items.forEach((it, i) => {
     if (it.section) {
       if (i > 0) menu.append(h('div.menu-sep'));
       menu.append(h('div.menu-section', { role: 'presentation' }, it.section));
     } else if (it.separatorBefore) menu.append(h('div.menu-sep'));
-    const b = h('button.menu-item', { type: 'button', role: it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem', disabled: !!it.disabled });
-    if (it.checked !== undefined) b.setAttribute('aria-checked', String(it.checked));
-    b.append(it.icon ? icon(it.icon, 18) : h('span.menu-icon-pad'), h('span.menu-label', {}, it.label));
-    if (it.hint) b.append(h('span.menu-hint', {}, it.hint));
-    if (it.checked) b.append(h('span.menu-check', {}, '✓'));
-    b.addEventListener('click', () => {
-      cleanup();
-      it.action();
-    });
-    menu.append(b);
+    addItem(menu, it, false);
   });
   document.body.append(menu);
-  const r = anchor.getBoundingClientRect();
-  const mw = menu.offsetWidth;
-  const mh = menu.offsetHeight;
-  const { left, top } = menuPosition({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }, mw, mh, { width: window.innerWidth, height: window.innerHeight }, safeInsets());
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
+  place();
   const onDown = (e: Event) => {
     if (!menu.contains(e.target as Node)) cleanup();
   };
@@ -330,7 +357,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
       anchor.focus();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const list = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)'));
+      const list = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')).filter((el) => el.offsetParent !== null);
       const i = list.indexOf(document.activeElement as HTMLButtonElement);
       list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
     }
