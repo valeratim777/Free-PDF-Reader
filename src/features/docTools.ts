@@ -5,6 +5,7 @@ import { pageInfo } from '../pages';
 import { dialog, field, h, select, toast } from '../ui/dom';
 import { t } from '../i18n';
 import { APP_VERSION } from './update';
+import { clearLog, formatLog, readLog } from './errorlog';
 
 function input(value: string | number, type = 'text', extra: Record<string, string | number> = {}): HTMLInputElement {
   return h('input.input', { type, value: String(value), ...extra });
@@ -212,6 +213,48 @@ export async function authorDialog(): Promise<void> {
   }
 }
 
+/** The latest recorded errors, with a button to copy them. */
+export async function errorLogDialog(): Promise<void> {
+  const list = readLog();
+  const text = formatLog(list, `${t('appName')} ${APP_VERSION} · ${navigator.userAgent}`);
+  const box = h('pre', { style: 'white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:50vh;overflow:auto;margin:8px 0;user-select:text' }, list.length ? text : t('errorLogEmpty'));
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // No clipboard access: select the text so the person can copy it by hand.
+      const r = document.createRange();
+      r.selectNodeContents(box);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+      try {
+        document.execCommand('copy');
+      } catch {
+        /* ignore */
+      }
+    }
+    toast(t('logCopied'), 'success');
+  };
+  await dialog<string>({
+    title: t('errorLog'),
+    body: h('div', {}, h('p', { style: 'margin:0;color:var(--muted)' }, t('errorLogHint')), box),
+    actions: [
+      {
+        label: t('clearLog'),
+        value: () => {
+          clearLog();
+          return 'clear';
+        },
+        danger: true,
+      },
+      { label: t('copyLog'), value: async () => void (await copy()) },
+      { label: t('ok'), value: 'ok', primary: true },
+    ],
+    dismissValue: 'ok',
+  });
+}
+
 export async function aboutDialog(): Promise<void> {
   const lib = (name: string, license: string, url: string) => h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener' }, name), ` — ${license}`);
   await dialog({
@@ -221,6 +264,7 @@ export async function aboutDialog(): Promise<void> {
       {},
       h('p', { style: 'margin-top:0' }, h('b', {}, `${t('appName')} · ${t('version', { v: APP_VERSION })}`)),
       h('p', {}, t('aboutText')),
+      h('p', {}, h('button.btn', { type: 'button', onclick: () => void errorLogDialog() }, t('errorLog'))),
       h('h3', { style: 'font-size:14px;margin-bottom:4px' }, t('licenses')),
       h(
         'ul',

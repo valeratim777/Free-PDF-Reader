@@ -46,7 +46,9 @@ import { Sidebar } from './ui/sidebar';
 import { Search } from './ui/search';
 import { MOD, PropsBar, TOOL_INFO, TopBar, ToolBar, logo } from './ui/toolbar';
 import { helpDialog } from './features/help';
-import { isNativeApp, keepScreenOn, listenForSystemFiles, nativePickPdf, type SystemFiles } from './features/native';
+import { isNativeApp, keepScreenOn, listenForSystemFiles, nativePickPdf, nativeReopen, type SystemFiles } from './features/native';
+import { hookGlobalErrors, logError } from './features/errorlog';
+import { openErrorKey } from './features/incoming';
 import { installBackButton, syncBackButton } from './features/back';
 import { busy, closeMenu, confirmDialog, dialog, dismissTopDialog, downloadBlob, h, icon, keyName, openMenu, pickFiles, promptDialog, toast, type MenuItem } from './ui/dom';
 import { closeOrganizer, openOrganizer } from './ui/organizer';
@@ -107,6 +109,7 @@ export class App {
   constructor(private root: HTMLElement) {}
 
   start(): void {
+    hookGlobalErrors();
     this.applyTheme();
     const viewerEl = h('div#viewer');
     this.viewer = new Viewer(viewerEl, {
@@ -471,10 +474,11 @@ export class App {
       // The system picker: the app may then save back into the chosen file.
       try {
         const r = await nativePickPdf();
-        if (r) await this.openFile(r.file, null, r.doc);
+        if (r) await this.openFile(r.file, null, r.doc, r.doc.uri);
         return;
       } catch (e) {
         console.warn('system picker', e);
+        logError('picker', e);
       }
     }
     const picker = (window as unknown as { showOpenFilePicker?: (o: unknown) => Promise<FileSystemFileHandle[]> }).showOpenFilePicker;
@@ -514,8 +518,12 @@ export class App {
 
   /** Files from another app ("Open with", "Share") or from the desktop shell. */
   private async receiveSystemFiles(r: SystemFiles): Promise<void> {
-    if (r.error || !r.files.length) {
-      toast(t('errorOpen', { msg: r.error ?? t('notPdf') }), 'error', 6000);
+    if (r.error) {
+      logError('incoming', r.error);
+      toast(t(openErrorKey(r.code), { msg: r.error }), 'error', 8000);
+    }
+    if (!r.files.length) {
+      if (!r.error) toast(t('errorOpen', { msg: t('notPdf') }), 'error', 6000);
       return;
     }
     // On the phone the file simply opens (after "save changes?"); the desktop asks open or insert.
@@ -524,14 +532,15 @@ export class App {
       dismissTopDialog();
       closeOrganizer();
       const [only] = r.files;
-      if (r.files.length === 1 && (only.type === 'application/pdf' || /\.pdf$/i.test(only.name))) await this.openFile(only, null, r.doc);
-      else await this.handleFiles(r.files, false);
+      if (r.files.length === 1 && (only.type === 'application/pdf' || /\.pdf$/i.test(only.name) || !only.type.startsWith('image/'))) {
+        await this.openFile(only, null, r.doc, r.doc?.uri);
+      } else await this.handleFiles(r.files, false);
       return;
     }
     await this.handleFiles(r.files);
   }
 
-  async openFile(file: File, handle: FileSystemFileHandle | null = null, doc: { uri: string; writable: boolean } | null = null): Promise<void> {
+  async openFile(file: File, handle: FileSystemFileHandle | null = null, doc: { uri: string; writable: boolean } | null = null, uri?: string): Promise<void> {
     busy(true);
     try {
       if (file.size > 150 * 1024 * 1024) toast(t('fileTooLarge'));
@@ -541,7 +550,7 @@ export class App {
         store.nativeDoc = doc;
         this.afterOpen();
         await startSession();
-        this.resumeAt(await rememberOpened(bytes, file.name));
+        this.resumeAt(await rememberOpened(bytes, file.name, uri ?? doc?.uri));
       }
     } catch (e) {
       this.reportOpenError(e);
@@ -552,6 +561,7 @@ export class App {
 
   private reportOpenError(e: unknown): void {
     console.error(e);
+    logError('open', e);
     const msg = e instanceof NotPdfError ? (e as Error).message : t('errorOpen', { msg: (e as Error)?.message ?? String(e) });
     toast(msg, 'error', 6000);
   }
@@ -722,19 +732,36 @@ export class App {
 
   async openRecent(r: RecentFile): Promise<void> {
     if (!(await this.confirmDiscard())) return;
-    const bytes = await recentBytes(r.id);
-    if (!bytes) {
-      await removeRecent(r.id);
-      toast(t('recentMissing'), 'error');
-      void this.renderWelcome();
-      return;
-    }
+    let bytes = await recentBytes(r.id);
+    let doc: { uri: string; writable: boolean } | null = null;
     busy(true);
     try {
+      if (!bytes && r.uri && isNativeApp()) {
+        // Too big to keep a copy: read the original again (works while the system still allows it).
+        try {
+          const again = await nativeReopen(r.uri);
+          bytes = new Uint8Array(await again.file.arrayBuffer());
+          doc = again.doc;
+        } catch (e) {
+          logError('recent', e);
+          const code = (e as { code?: string })?.code;
+          await removeRecent(r.id);
+          toast(t(code === 'denied' ? 'openDenied' : 'openMissing', { msg: String((e as Error)?.message ?? e) }), 'error', 6000);
+          void this.renderWelcome();
+          return;
+        }
+      }
+      if (!bytes) {
+        await removeRecent(r.id);
+        toast(t('recentMissing'), 'error');
+        void this.renderWelcome();
+        return;
+      }
       if (await openBytes(bytes, r.name)) {
+        store.nativeDoc = doc;
         this.afterOpen();
         await startSession();
-        this.resumeAt(await rememberOpened(bytes, r.name));
+        this.resumeAt(await rememberOpened(bytes, r.name, r.uri));
       }
     } catch (e) {
       this.reportOpenError(e);
