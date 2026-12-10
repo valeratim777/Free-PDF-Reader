@@ -60,6 +60,12 @@ public class FilesPlugin extends Plugin {
         File dir = new File(getContext().getCacheDir(), INCOMING);
         File[] old = dir.listFiles();
         if (old != null) for (File f : old) f.delete();
+        // Cold start: Capacitor only calls handleOnNewIntent for intents that arrive while the
+        // app is running. The one that started the app ("Open with" from WhatsApp, a file manager…)
+        // sits in the activity and must be taken here, otherwise the start screen stays empty.
+        try {
+            if (getActivity() != null) handleIntent(getActivity().getIntent());
+        } catch (Exception ignored) {}
     }
 
     // ---------------- files from other apps ----------------
@@ -67,7 +73,14 @@ public class FilesPlugin extends Plugin {
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
         if (intent == null || intent.getBooleanExtra(HANDLED, false)) return;
+        // Android re-delivers the old intent when the app is brought back from the recent-apps list;
+        // that is not a new request to open the file.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         String action = intent.getAction();
         final List<Uri> uris = new ArrayList<>();
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
@@ -87,29 +100,55 @@ public class FilesPlugin extends Plugin {
         final boolean view = Intent.ACTION_VIEW.equals(action);
         final boolean writeGranted = (intent.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0;
         final String type = intent.getType();
+        final int flags = intent.getFlags();
         new Thread(() -> {
             JSArray files = new JSArray();
-            JSObject failed = null;
-            for (Uri u : uris) {
-                try {
-                    JSObject f = copyIn(u, type);
-                    // Only a file opened for viewing can be saved back, and only if the sender allowed writing.
-                    f.put("writable", view && uris.size() == 1 && (writeGranted || canWrite(u)));
-                    files.put(f);
-                } catch (Exception e) {
-                    failed = new JSObject();
-                    failed.put("error", String.valueOf(e.getMessage()));
+            StringBuilder errors = new StringBuilder();
+            String code = null;
+            try {
+                for (Uri u : uris) {
+                    try {
+                        keep(u, flags);
+                        JSObject f = copyIn(u, type);
+                        // Only a file opened for viewing can be saved back, and only if the sender allowed writing.
+                        f.put("writable", view && uris.size() == 1 && (writeGranted || canWrite(u)));
+                        files.put(f);
+                    } catch (Throwable e) {
+                        if (errors.length() > 0) errors.append("; ");
+                        errors.append(describe(e));
+                        code = codeOf(e);
+                    }
                 }
+            } catch (Throwable e) {
+                errors.append(describe(e));
+                code = codeOf(e);
             }
             JSObject batch = new JSObject();
             batch.put("files", files);
             batch.put("source", view ? "view" : "share");
-            if (failed != null) batch.put("error", failed.getString("error"));
+            if (errors.length() > 0) {
+                batch.put("error", errors.toString());
+                batch.put("code", code);
+            }
             synchronized (pending) {
                 pending.add(batch);
             }
+            // retainUntilConsumed: a page that is not listening yet gets it later; takePending also hands it out once.
             notifyListeners("filesReceived", new JSObject(), true);
         }).start();
+    }
+
+    /** What went wrong, in one line for the error log. */
+    private static String describe(Throwable e) {
+        String m = e.getMessage();
+        return e.getClass().getSimpleName() + (m == null || m.isEmpty() ? "" : ": " + m);
+    }
+
+    /** A short reason the page turns into a message: denied (no right to read), missing, io. */
+    private static String codeOf(Throwable e) {
+        if (e instanceof SecurityException) return "denied";
+        if (e instanceof java.io.FileNotFoundException) return "missing";
+        return "io";
     }
 
     /** Files that arrived from other apps since the last call (each batch is handed out once). */
@@ -131,7 +170,10 @@ public class FilesPlugin extends Plugin {
     public void pickPdf(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/pdf");
+        // Some file managers label a PDF "application/octet-stream" or give it no type at all; they would be
+        // greyed out in a strict "application/pdf" picker. The page checks the file really is a PDF.
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "application/x-pdf", "application/octet-stream" });
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(call, intent, "pickResult");
@@ -161,7 +203,29 @@ public class FilesPlugin extends Plugin {
                 ret.put("file", f);
                 call.resolve(ret);
             } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()));
+                call.reject(describe(e), codeOf(e));
+            }
+        }).start();
+    }
+
+    /** Opens a document again by its address (a recent file that is too big to keep a copy of). */
+    @PluginMethod
+    public void openUri(PluginCall call) {
+        final String uri = call.getString("uri");
+        if (uri == null) {
+            call.reject("uri is required", "io");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Uri u = Uri.parse(uri);
+                JSObject f = copyIn(u, "application/pdf");
+                f.put("writable", canWrite(u));
+                JSObject ret = new JSObject();
+                ret.put("file", f);
+                call.resolve(ret);
+            } catch (Throwable e) {
+                call.reject(describe(e), codeOf(e));
             }
         }).start();
     }

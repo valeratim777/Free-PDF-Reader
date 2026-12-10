@@ -1,6 +1,11 @@
 // Integration with the native shells: the Android app (Capacitor) and the
 // desktop app (Electron). In a normal browser none of this runs.
 
+import { guessMime, makeDrain, type Batch, type Delivery, type NativeFile, type OpenedDoc } from './incoming';
+import { logError } from './errorlog';
+
+export type { NativeFile };
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
 }
@@ -79,28 +84,10 @@ async function toBase64(blob: Blob): Promise<string> {
 
 // ---------------- the app's own Android plugin (android/.../FilesPlugin.java) ----------------
 
-/** A file the Android app copied into its cache: from another app or from the system picker. */
-export interface NativeFile {
-  /** file:// address in the app's cache. */
-  path: string;
-  name: string;
-  mime: string;
-  size: number;
-  /** The original document (content://…). */
-  uri: string;
-  /** Whether "Save" may write back into the original. */
-  writable: boolean;
-}
-
-interface Batch {
-  files: NativeFile[];
-  source: 'view' | 'share';
-  error?: string;
-}
-
 interface FilesPlugin {
   takePending(): Promise<{ batches: Batch[] }>;
   pickPdf(): Promise<{ file?: NativeFile; cancelled?: boolean }>;
+  openUri(o: { uri: string }): Promise<{ file: NativeFile }>;
   writeBack(o: { uri: string; path: string }): Promise<void>;
   saveAs(o: { path: string; name: string; mime: string }): Promise<{ uri?: string; name?: string; cancelled?: boolean }>;
   print(o: { path: string; name: string }): Promise<void>;
@@ -125,7 +112,7 @@ async function toCache(blob: Blob, name: string): Promise<string> {
 
 /** Reads a file the Android app put in its cache, then removes the copy. */
 export async function readNativeFile(f: NativeFile): Promise<File> {
-  const type = f.mime || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
+  const type = guessMime(f.name, f.mime);
   let blob: Blob;
   try {
     const { Capacitor } = await import('@capacitor/core');
@@ -237,12 +224,12 @@ export async function saveToDocuments(blob: Blob, name: string): Promise<string>
 }
 
 /** Files handed over by the system: "Open with"/"Share" on Android, double-click on desktop. */
-export interface SystemFiles {
-  files: File[];
-  /** Android: the single document opened with "Open with" (for saving back). */
-  doc?: { uri: string; writable: boolean };
-  /** The file could not be read. */
-  error?: string;
+export type SystemFiles = Delivery;
+
+/** Opens a document again by its address (Android; a recent file that is too big to keep a copy of). */
+export async function nativeReopen(uri: string): Promise<{ file: File; doc: OpenedDoc }> {
+  const r = await (await files()).openUri({ uri });
+  return { file: await readNativeFile(r.file), doc: { uri: r.file.uri, writable: r.file.writable } };
 }
 
 export async function listenForSystemFiles(open: (r: SystemFiles) => void): Promise<void> {
@@ -257,29 +244,15 @@ export async function listenForSystemFiles(open: (r: SystemFiles) => void): Prom
   if (!isNativeApp()) return;
   const plugin = await files();
   // Each batch is handed out once, however many times the app is told about it.
-  let draining = false;
-  const drain = async () => {
-    if (draining) return;
-    draining = true;
-    try {
-      for (;;) {
-        const { batches } = await plugin.takePending();
-        if (!batches.length) break;
-        for (const b of batches) {
-          if (b.error && !b.files.length) {
-            open({ files: [], error: b.error });
-            continue;
-          }
-          const list: File[] = [];
-          for (const f of b.files) list.push(await readNativeFile(f));
-          const one = b.files.length === 1 && b.source === 'view' ? b.files[0] : null;
-          open({ files: list, doc: one ? { uri: one.uri, writable: one.writable } : undefined });
-        }
-      }
-    } finally {
-      draining = false;
-    }
-  };
-  await plugin.addListener('filesReceived', () => void drain().catch((e) => console.warn('incoming files', e)));
-  await drain();
+  const drain = makeDrain(
+    () => plugin.takePending() as Promise<{ batches: Batch[] }>,
+    readNativeFile,
+    open,
+  );
+  const run = () => drain().catch((e) => {
+    logError('incoming', e);
+    open({ files: [], error: String((e as Error)?.message ?? e), code: 'io' });
+  });
+  await plugin.addListener('filesReceived', () => void run());
+  await run();
 }

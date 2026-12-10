@@ -17,6 +17,21 @@ export interface RecentFile {
   page: number;
   openedAt: number;
   thumb: string;
+  /** Android: the original document (content://…), used when the file is too big to keep a copy of. */
+  uri?: string;
+}
+
+/** Which entries to drop so that at most `maxItems` stay and their stored copies fit `maxTotal` bytes. */
+export function pruneIds(list: RecentFile[], maxItems = MAX_ITEMS, maxTotal = MAX_TOTAL): string[] {
+  const drop: string[] = [];
+  let total = 0;
+  for (const [i, r] of [...list].sort((a, b) => b.openedAt - a.openedAt).entries()) {
+    // Entries without a stored copy (too big; reopened from their address) take no room.
+    const stored = r.uri && r.size > MAX_FILE ? 0 : r.size;
+    total += stored;
+    if (i >= maxItems || total > maxTotal) drop.push(r.id);
+  }
+  return drop;
 }
 
 function open(): Promise<IDBDatabase> {
@@ -95,21 +110,18 @@ async function thumbnail(): Promise<string> {
 }
 
 async function prune(): Promise<void> {
-  const list = await listRecent();
-  let total = 0;
-  for (const [i, r] of list.entries()) {
-    total += r.size;
-    if (i >= MAX_ITEMS || total > MAX_TOTAL) await removeRecent(r.id);
-  }
+  for (const id of pruneIds(await listRecent())) await removeRecent(id);
 }
 
 /**
  * Records the document that was just opened from a file and returns the page to
  * continue reading from (0 when it is new to the list).
  */
-export async function rememberOpened(bytes: Uint8Array, name: string): Promise<number> {
+export async function rememberOpened(bytes: Uint8Array, name: string, uri?: string): Promise<number> {
   currentId = null;
-  if (bytes.length > MAX_FILE) return 0;
+  // Too big for the app's own storage: on Android keep only the address and read the original again later.
+  const keepCopy = bytes.length <= MAX_FILE;
+  if (!keepCopy && !uri) return 0;
   try {
     const list = await listRecent();
     const known = list.find((r) => r.name === name && r.size === bytes.length);
@@ -121,10 +133,11 @@ export async function rememberOpened(bytes: Uint8Array, name: string): Promise<n
       page: known && known.page < store.state.pages.length ? known.page : 0,
       openedAt: Date.now(),
       thumb: (await thumbnail()) || known?.thumb || '',
+      uri: uri ?? known?.uri,
     };
     await run(['meta', 'bytes'], 'readwrite', (t) => {
       t.objectStore('meta').put(entry, entry.id);
-      if (!known) t.objectStore('bytes').put(bytes, entry.id);
+      if (!known && keepCopy) t.objectStore('bytes').put(bytes, entry.id);
     });
     currentId = entry.id;
     await prune();
@@ -149,6 +162,7 @@ export async function noteSaved(bytes: Uint8Array, name: string): Promise<void> 
   const id = currentId;
   if (!id) return;
   if (bytes.length > MAX_FILE) {
+    // The edited copy is too big to keep; the entry would show the old version.
     await removeRecent(id);
     return;
   }

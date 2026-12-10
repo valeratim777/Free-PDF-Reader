@@ -442,18 +442,17 @@ export class PropsBar {
       if (key === 'stamp' && sel) parts.push(this.number(t('size'), s.size, 6, 96, (v) => this.tools.applySetting('size', v)));
       if (SYMBOL_TOOLS.has(key)) parts.push(this.number(t('size'), s.size, 6, 72, (v) => this.tools.applySetting('size', v)));
     }
+    let done: HTMLElement | null = null;
     if (!sel) {
       const hintKey = TOOL_INFO[tool]?.hint;
       const hint = hintKey ? `${t(hintKey)}${isTouch && CAPTURE.includes(tool) ? ` ${t('hintTouchScroll')}` : ''}` : '';
       if (hint && !narrow.matches) parts.push(h('span.prop-hint', {}, hint));
       else parts.push(h('span.prop-spacer'));
       if (hint && narrow.matches && tool !== this.lastTool) this.flashHint(hint);
-      parts.push(
-        h('button.btn.btn-small.prop-done', { type: 'button', title: `${t('done')} (Esc)`, onclick: () => this.actions.chooseTool('select') }, icon(X, 16), h('span', {}, t('done'))),
-      );
+      done = h('button.btn.btn-small.prop-done', { type: 'button', title: `${t('done')} (Esc)`, onclick: () => this.actions.chooseTool('select') }, icon(X, 16), h('span', {}, t('done')));
     }
     this.lastTool = tool;
-    this.el.replaceChildren(...parts);
+    this.el.replaceChildren(h('div.props-scroll', {}, ...parts), ...(done ? [done] : []));
     this.el.classList.add('show');
   }
 
