@@ -62,14 +62,25 @@ export function toast(msg: string, kind: 'info' | 'error' | 'success' = 'info', 
   if (!toastHost) {
     toastHost = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
     document.body.appendChild(toastHost);
+    // A tap anywhere sends the notices away (they never block the tap itself: they ignore the pointer).
+    document.addEventListener('pointerdown', () => dismissToasts('info'), true);
   }
   const el = h('div', { class: `toast toast-${kind}` }, msg);
   toastHost.appendChild(el);
   requestAnimationFrame(() => el.classList.add('show'));
-  setTimeout(() => {
-    el.classList.remove('show');
-    setTimeout(() => el.remove(), 300);
-  }, ms);
+  setTimeout(() => removeToast(el), ms);
+}
+
+function removeToast(el: HTMLElement): void {
+  if (!el.isConnected || el.dataset.gone) return;
+  el.dataset.gone = '1';
+  el.classList.remove('show');
+  setTimeout(() => el.remove(), 300);
+}
+
+/** Hides the notices on screen (all, or only the plain information ones: errors stay until their time is up). */
+export function dismissToasts(kind?: 'info'): void {
+  toastHost?.querySelectorAll<HTMLElement>(kind ? `.toast-${kind}` : '.toast').forEach(removeToast);
 }
 
 // ---- modal dialogs ----
@@ -104,6 +115,7 @@ export function dismissTopDialog(): boolean {
 }
 
 export function dialog<T>(opts: DialogOptions<T>): Promise<T | undefined> {
+  dismissToasts('info');
   return new Promise((resolve) => {
     const backdrop = h('div.modal-backdrop');
     const box = h('div', { class: `modal${opts.wide ? ' modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
@@ -239,6 +251,8 @@ export function safeInsets(): { top: number; right: number; bottom: number; left
 
 export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   closeMenu();
+  // Hints must not lie over the menu items.
+  dismissToasts();
   document.querySelector('.menu')?.remove();
   const menu = h('div.menu', { role: 'menu' });
   items.forEach((it, i) => {

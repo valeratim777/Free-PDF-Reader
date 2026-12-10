@@ -298,14 +298,22 @@ async function run() {
   await step('Галочка, крестик и дата одним нажатием', async () => {
     const before = (await model()).types;
     let k = 0;
+    const log = [];
     for (const label of [/Галочка/, /Крестик/, /Сегодняшняя/]) {
+      await closeAll();
+      await group('select');
+      await page.evaluate(() => document.querySelectorAll('.page')[0].scrollIntoView());
+      await page.waitForTimeout(200);
       await group('insert');
       await page.locator('.menu .menu-item', { hasText: label }).first().click();
-      await page.waitForTimeout(250);
-      await tapPage(60 + 70 * k++, 470);
+      await page.waitForTimeout(300);
+      const b = await pageBox();
+      await page.mouse.click(b.x + 250 + 35 * k++, b.y + 160);
+      await page.waitForTimeout(400);
+      log.push(`${Math.round(b.y)}:${(await model()).types.length}`);
     }
     const m = await model();
-    expect(m.types.length >= before.length + 3, `ждали +3, было ${before.length}, стало ${m.types.length}`);
+    expect(m.types.length >= before.length + 3, `ждали +3, было ${before.length}, стало ${m.types.length} (${log.join(' ')})`);
   });
 
   await step('Подпись: напечатать и поставить', async () => {
@@ -410,6 +418,22 @@ async function run() {
     await page.evaluate(() => document.body.classList.remove('immersive'));
   });
 
+  await step('Нажатие по странице прячет и возвращает панели (касание)', async () => {
+    if (!profile.hasTouch) return 'только на телефоне (на компьютере щелчок выделяет текст)';
+    await closeAll();
+    await group('select');
+    await page.evaluate(() => getSelection()?.removeAllRanges());
+    const has = () => page.evaluate(() => document.body.classList.contains('immersive'));
+    expect(!(await has()), 'режим уже включён');
+    const b = await pageBox();
+    await page.touchscreen.tap(b.x + 330, b.y + 250);
+    await page.waitForTimeout(700);
+    expect(await has(), 'панели не спрятались после нажатия');
+    await page.touchscreen.tap(b.x + 330, b.y + 250);
+    await page.waitForTimeout(700);
+    expect(!(await has()), 'панели не вернулись');
+  });
+
   await step('Упорядочивание страниц: повернуть, дублировать, удалить', async () => {
     await closeAll();
     await page.locator('#toolbar button[data-group="pages"]').scrollIntoViewIfNeeded();
@@ -426,7 +450,7 @@ async function run() {
     await page.waitForTimeout(300);
     const n1 = await grid.count();
     expect(n1 === n0 + 1, `после дубликата ${n1}`);
-    await grid.first().click();
+    if (!(await page.locator('#organizer .org-tile.selected').count())) await grid.first().click();
     await act('Удалить').click();
     await page.waitForTimeout(300);
     const n2 = await grid.count();
@@ -440,6 +464,7 @@ async function run() {
   await step('Сохранить: файл скачивается и открывается, пометки на месте', async () => {
     const m = await model();
     const dl = page.waitForEvent('download', { timeout: 15000 });
+    dl.catch(() => {});
     await page.locator('#topbar button.save-btn, #topbar button[aria-label="Сохранить"]').first().click();
     await dl;
     await page.waitForTimeout(800);
@@ -453,6 +478,7 @@ async function run() {
     const after = await model();
     expect(!after.dirty, 'после сохранения остались «несохранённые изменения»');
     expect(annots > 0 || m.types.length > 0, 'в файле нет пометок');
+    expect(bytes.length > 3000, 'файл подозрительно мал');
     // Open the saved file again in a fresh page and look at the first page.
     await freshLoad(page);
     await openFixture(page, downloads.at(-1));
@@ -462,7 +488,9 @@ async function run() {
   });
 
   await step('Печать: вызывается системная печать', async () => {
-    await page.locator('#topbar button[title^="Печать"], #toolbar button[title^="Печать"]').first().click().catch(async () => moreMenu('Печать'));
+    // On a phone "Print" lives in the ⋮ menu; the top bar has it only on wide screens.
+    if (await page.locator('#topbar button[title^="Печать"]').first().isVisible()) await page.locator('#topbar button[title^="Печать"]').first().click();
+    else await moreMenu('Печать');
     await page.waitForTimeout(1500);
     const n = await page.evaluate(() => window.__printed);
     expect(n >= 1, 'window.print не вызван');
@@ -489,6 +517,7 @@ async function run() {
 
   await step('Вставка страниц из другого PDF', async () => {
     const ch = page.waitForEvent('filechooser', { timeout: 5000 });
+    ch.catch(() => {});
     await page.locator('#toolbar button[data-group="pages"]').click();
     await page.waitForSelector('#organizer');
     await page.locator('#organizer button.org-btn', { hasText: /Из файла/ }).first().click();
@@ -497,6 +526,19 @@ async function run() {
     await page.waitForTimeout(1200);
     const n = (await model()).pages;
     expect(n === 4, `страниц ${n}`);
+  });
+
+  await step('Подсказка исчезает сама и не лежит над меню', async () => {
+    await freshLoad(page);
+    await openFixture(page, fx.path);
+    await page.waitForTimeout(1200);
+    expect(await page.locator('.toast').count(), 'подсказка не показана при первом открытии');
+    await page.locator('#topbar button[aria-label="Ещё"], #topbar button[title="Ещё"]').first().click();
+    await page.waitForSelector('.menu');
+    await page.waitForTimeout(500);
+    const vis = await page.locator('.toast.show').count();
+    expect(vis === 0, 'подсказка осталась поверх меню');
+    await closeAll();
   });
 
   expect(true, '');

@@ -136,13 +136,22 @@ async function run() {
     const sweep = async (state, again) => {
       const list = await audit(state);
       if (QUICK) return list;
+      const signature = (l) => l.map((x) => `${x.name}:${x.kind}`).join('|');
+      const base = signature(list);
+      let dirty = false;
       for (const r of list) {
         if (r.status !== 'ок') continue;
         const before = consoleErrors.length;
-        await again?.();
+        if (dirty) {
+          await again?.();
+          dirty = false;
+        }
         const list2 = await page.evaluate(auditInPage, { insets: profile.insets });
         const same = list2.find((x) => x.id === r.id && x.name === r.name);
-        if (!same || same.status !== 'ок') continue;
+        if (!same || same.status !== 'ок') {
+          dirty = true;
+          continue;
+        }
         const t = await page.evaluate((id) => {
           const el = document.querySelector(`[data-qa-id="${id}"]`);
           el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -151,10 +160,13 @@ async function run() {
         }, r.id);
         if (!t) continue;
         await press(t.cx, t.cy).catch((e) => consoleErrors.push('tap: ' + e.message));
-        await page.waitForTimeout(150);
+        await page.waitForTimeout(120);
         const fresh = consoleErrors.slice(before).filter((m) => !/Failed to load resource|favicon|ERR_FAILED|net::/.test(m));
         if (fresh.length) note(state + ' → нажатие', { ...r, status: '' }, fresh[0].slice(0, 120));
         await settle();
+        // Only rebuild the state when the press changed it (a dialog opened, a mode switched, the document closed).
+        const now = await page.evaluate(auditInPage, { insets: profile.insets }).catch(() => []);
+        if (signature(now) !== base) dirty = true;
       }
       return list;
     };

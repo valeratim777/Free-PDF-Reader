@@ -598,7 +598,7 @@ export class App {
     } catch {
       return;
     }
-    setTimeout(() => toast(window.innerWidth <= 760 ? t('firstTipMobile') : t('firstTip'), 'info', 7000), 800);
+    setTimeout(() => toast(window.innerWidth <= 760 ? t('firstTipMobile') : t('firstTip'), 'info', 4500), 800);
   }
 
   /** Dropped/shared files: PDFs open (or get inserted), images become pages. */
