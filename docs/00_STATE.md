@@ -1,6 +1,6 @@
-# PDF Reader — состояние (2026-12-10, ~16:40 UTC)
+# PDF Reader — состояние (2026-12-10, ~17:52 UTC)
 Цель: бесплатный просмотрщик и редактор PDF для веба, компьютера и Android; всё работает на устройстве. Сейчас — версия 1.4.0: починить телефон и добавить недостающие функции.  Ветка: `ccr-41601d6a-740zkp` (сливается в `main`).  Последний коммит кода: 2544587 (1.3.0)
-Главный: `session_01NYZcJ8it1r3xzfjKHiMa56` (смена 3: пользователь сделал /clear в исходном чате и велел продолжать в нём, 2026-12-10 ~16:37 UTC; смена 2 session_01NYZcJB9zBR4PG9RNo8YGGn архивирована, её напоминалка выключена). Чат: https://claude.ai/code/session_01NYZcJ8it1r3xzfjKHiMa56
+Главный: `session_01NYZcJ8YTwsRxWfCmJZsZzG` (смена 4, с 2026-12-10 ~17:52 UTC; прежний — session_01NYZcJ8it1r3xzfjKHiMa56, ушёл по порогу контекста ~225 тыс.). Чат: https://claude.ai/code/session_01NYZcJ8YTwsRxWfCmJZsZzG
 
 ## Решения пользователя (его словами, с датой) — не менять без него
 - 2026-11-25: «Заливай в мейн» — 1.3.0 в `main`; «Скинь мне ссылку на апк для установки» — выпуск v1.3.0 опубликован.
@@ -25,7 +25,8 @@
 ## Сейчас работает
 - bugs-1 + bugs-1_2: ПРИНЯТ 9/10, влит (15e0d2d). CI на GitHub: «Android check» 48606110251 и «CI» 48606110114 зелёные (7bd59bf) — APK компилируется; npm test 108/108 (+15). Решения: фильтры octet-stream и */*+.pdf оставлены; LAUNCHED_FROM_HISTORY — известное ограничение. Не проверено на настоящем телефоне.
 - `.github/workflows/android-check.yml`: на каждый пуш в `ccr-*` собирает debug-APK (без публикации) — проверка Android для всех пакетов.
-- scan-ocr: отчитался 17:35 UTC (ветка `ccr-41601d6a-740zkp-scan-ocr`, 34c1990; отчёт `docs/reports/feat-scan-ocr.md`, лист `docs/reports/feat-scan-ocr/sheet.png`; 111 тестов; dist 10→25 МБ). Сессия архивирована (244 тыс.). Идёт приёмка: `runner` + `reviewer` в главном, фоном.
+- scan-ocr: приёмка главного — 8,5/10, НЕ принят. runner: npm test 111/111, typecheck и build чисто (0 предупреждений), dist 25 МБ (ocr 16), feat-scan-ocr.mjs OCR 43/43, внешних запросов 0, smoke 40/40; clickable — 1 проблема на 1280 («Перейти к странице» перекрыта `div.textLayer`). reviewer: нет лицензий tesseract.js-core и tessdata в сборке, версии с `^`, мусор в `ocrDialog.ts`, `translateContent(0,0)` в exporter, тест поворота без поворота, «Остановить» только между страницами.
+- scan-ocr_2: сессия `session_01NYZcJ9sQkE7BWyqWNMniZF` (Sonnet, старт 17:51 UTC), ветка `ccr-41601d6a-740zkp-scan-ocr` (та же), бриф `docs/briefs/feat-scan-ocr_2.md`.
 - phone-ui: сессия `session_01NYZcJATizdfuSjS1PVP2ku` (Sonnet, старт 17:39 UTC), ветка `ccr-41601d6a-740zkp-phone-ui`, бриф `docs/briefs/feat-phone-ui.md`; id главного для отчёта берёт из строки 3 этого файла.
 - spec-1: принят, влит, сессия архивирована.
 
@@ -40,4 +41,4 @@
 - Пользователю предложено отключить ненужные коннекторы (claude.ai/customize/connectors) — снизит стартовый пол; ответа нет.
 
 ## Следующий шаг
-Ждать отчёты bugs-1_2 и scan-ocr (send_later раз в час проверяет `used_tokens`). bugs-1_2 ≥ 9 → bugs-1 принят, влить bugs2 → запустить phone-ui. scan-ocr → приёмка (runner + reviewer), влить. Затем library + reader → forms → интеграция → QA → релиз.
+Главный: 1) проверить, что строка «Главный» — твой id, иначе вписать и запушить; 2) `send_later` через час — проверка исполнителей (CLAUDE.md «Лимит контекста»), дальше раз в час, пока они работают; 3) ждать отчёты phone-ui и scan-ocr_2 (они берут id главного из строки 3); 4) приёмка каждого: `git fetch`, `runner` (npm ci/test/typecheck/build, clickable, smoke, свой QA-скрипт пакета; статус CI «Android check» через `gh api .../actions/runs?branch=<ветка>`), `reviewer` (дифф по брифу и лист), порог 9; после отчёта — `archive_session`; правки — новой сессией по брифу `<этап>_2.md`; 5) принято → merge в `ccr-41601d6a-740zkp`, STATE; затем library + reader (параллельно, если файлы не пересекаются) → forms → интеграция (версия 1.4.0, README, release-notes) → QA → релиз в `main` и ссылка на APK пользователю.

@@ -10,6 +10,7 @@
 Та же ветка `ccr-41601d6a-740zkp-scan-ocr`. `npm ci` в начале. Можно/нельзя — как в исходном брифе; дополнительно разрешено: `public/ocr/**` (лицензии), `scripts/copy-assets.mjs`, `package.json`/`package-lock.json` (только версии зависимостей OCR), свои файлы пакета.
 
 ## Что исправить
+0. **Регрессия (главное).** Приёмка главного: `scripts/qa/clickable.mjs` — 1 проблема: десктоп 1280, экран «документ», кнопка «Перейти к странице» перекрыта `div.textLayer` (на 390 — 0; до scan-ocr на этой же ветке было 0 из 1024). Вероятная причина — правки размеров/обрезки (`src/pages.ts` `pageInfo` с `crop`) или слой OCR. Найти причину, исправить в файлах пакета, добавить тест на неё, если логика чистая.
 1. **Лицензии в сборке.** `scripts/copy-assets.mjs:41` кладёт в `public/ocr/` только лицензию tesseract.js. Добавить тексты лицензий tesseract.js-core (Apache-2.0) и языковых данных tessdata (Apache-2.0) — файлы или `NOTICE` рядом, чтобы они попадали в `dist/ocr/`. Проверить в `dist/ocr` после `npm run build`.
 2. **Точные версии.** В `package.json` закрепить точно `tesseract.js-core` (`6.1.2`) и пакеты `@tesseract.js-data/*` (без `^`), как в брифе; обновить `package-lock.json` через `npm install`, не руками. Версию приложения не менять.
 3. **Мусор и сомнительные строки.** `src/features/ocrDialog.ts` (`runOcr`): убрать `const started = Date.now(); void started;`. `src/export/exporter.ts` около `drawOcrText`: вызов `pg.translateContent(0,0)` — убрать, если тесты и выходной PDF без него те же; если нужен — комментарий, зачем.
@@ -21,7 +22,7 @@
 ## Готово, когда
 - В `dist/ocr/` есть лицензии tesseract.js, tesseract.js-core и tessdata; версии OCR-зависимостей закреплены точно; версия приложения прежняя.
 - `npm test` зелёный, тест поворота покрывает 90 и 270; `npm run typecheck`, `npm run build` без ошибок и новых предупреждений.
-- `scripts/qa/feat-scan-ocr.mjs` — OCR 43/43, внешних запросов 0; `scripts/qa/clickable.mjs` 0 проблем; `scripts/qa/smoke.mjs` 40/40.
+- `scripts/qa/feat-scan-ocr.mjs` — OCR 43/43, внешних запросов 0; `scripts/qa/clickable.mjs` 0 проблем на 390, 390+полосы и 1280 (сейчас 1 на 1280); `scripts/qa/smoke.mjs` 40/40.
 - Отчёт дополнен; контекст сессии ≤ 250 тыс. (`bash .claude/ctx.sh`, цифра в отчёте).
 
 ## Отчёт
