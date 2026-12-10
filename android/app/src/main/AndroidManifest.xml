@@ -39,7 +39,10 @@
             </intent-filter>
 
             <!-- Senders that give no type or "application/octet-stream" (some messengers, file managers, mail clients):
-                 these are matched by the .pdf ending in the file name -->
+                 these are matched by the .pdf ending in the file name.
+                 Decision (2026-12-10): the octet-stream and */* + .pdf filters are kept on purpose, because messengers
+                 and mail clients send PDFs as octet-stream. A non-PDF that arrives this way is not opened: the app
+                 checks the "%PDF" header (looksLikePdf, src/features/documents.ts) and shows the "not a PDF" message. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

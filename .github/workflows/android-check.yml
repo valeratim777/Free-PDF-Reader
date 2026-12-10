@@ -1,0 +1,33 @@
+name: Android check
+
+# Проверка сборки отладочного APK. Без секретов, без подписи, без публикации.
+on:
+  push:
+    branches: ['ccr-*']
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package*.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-check.yml'
+  workflow_dispatch:
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: assembleDebug
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
