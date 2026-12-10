@@ -20,13 +20,16 @@
 
 ## Этапы
 1.3.0: [x] выпуск v1.3.0 (2026-11-25).
-1.4.0: [ ] bugs-1  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
+1.4.0: [~] bugs-1 (влит условно, доводка bugs-1_2)  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
 
 ## Сейчас работает
-- bugs-1: отчитался 17:07 UTC (ветка `ccr-41601d6a-740zkp-bugs`, b66a8d0; отчёт `docs/reports/bugs-1.md`, лист `docs/reports/bugs-1/sheet.png`; самооценка 8,5; Gradle не собран из-за 429 Maven Central). Сессия архивирована (контекст к концу 422 тыс.). Идёт приёмка: `runner` (npm ci/test/typecheck/build, clickable, smoke, gradle) и `reviewer` (дифф по брифу) — в главном, фоном.
+- bugs-1: сессия архивирована (к концу 422 тыс.). Код влит в рабочую ветку условно (merge 529c5a3), приёмка завершится после bugs-1_2. Решение главного: фильтры манифеста octet-stream и */*+.pdf оставить (мессенджеры шлют PDF как octet-stream); FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY после убитого процесса — известное ограничение.
+- bugs-1_2: бриф `docs/briefs/bugs-1_2.md` (CI-проверка сборки APK `android-check.yml`, vitest на меню/подсказки, записи в отчёт), ветка `ccr-41601d6a-740zkp-bugs2`, сессия — см. ниже.
+- scan-ocr: бриф `docs/briefs/feat-scan-ocr.md`, ветка `ccr-41601d6a-740zkp-scan-ocr`, параллельно с bugs-1_2 (файлы не пересекаются). phone-ui — после bugs-1_2 (оба трогают `src/ui/dom.ts`).
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок
+- 2026-12-10, b66a8d0 (bugs-1), перепроверено главным: npm test 93/93; typecheck и build чисто (0 предупреждений); clickable 0 проблем (390: 310, 390+полосы: 310, 1280: 404 проверки); smoke 40/40; gradle — нет Android SDK в среде → проверка в CI (bugs-1_2). Ревью 8/10.
 - 2026-11-25, 2544587: typecheck ок; `npm test` 69/69; build ок; «Build apps» v1.3.0 — все задания успешны.
 - Токены (Token Shield, 30 дней): стартовый пол ~99 тыс./сессию, из них ~98 тыс. — системный промпт, инструменты, коннекторы; попадание в кэш 0,98.
 
@@ -36,4 +39,4 @@
 - Пользователю предложено отключить ненужные коннекторы (claude.ai/customize/connectors) — снизит стартовый пол; ответа нет.
 
 ## Следующий шаг
-Ждать отчёт bugs-1 → архивировать его сессию → принять (fetch ветки, `runner` гоняет npm test/typecheck/build и `scripts/qa/clickable.mjs`, `smoke.mjs`; отчёт и лист; порог 9/10; правки — новой сессией Sonnet с передачей) → влить → пакеты phone-ui и scan-ocr по `docs/briefs/feat-*.md` (Sonnet, ветки `ccr-41601d6a-740zkp-<имя>`).
+Ждать отчёты bugs-1_2 и scan-ocr (send_later раз в час проверяет `used_tokens`). bugs-1_2 ≥ 9 → bugs-1 принят, влить bugs2 → запустить phone-ui. scan-ocr → приёмка (runner + reviewer), влить. Затем library + reader → forms → интеграция → QA → релиз.
