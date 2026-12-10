@@ -50,3 +50,13 @@
 
 ## Файлы
 `src/features/{incoming,errorlog}.ts` (новые), `native.ts`, `recent.ts`, `docTools.ts`, `app.ts`, `ui/{dom,toolbar}.ts`, `styles.css`, `i18n.ts`, `FilesPlugin.java`, `AndroidManifest.xml`, `capacitor.config.json`, `tests/{incoming,errorlog,recent}.test.ts`, `scripts/qa/*`.
+
+## bugs-1_2 (доводка до приёмки)
+- **CI:** `.github/workflows/android-check.yml` (push в `ccr-*` по путям, `workflow_dispatch`; Node 22 → `npm run build` → `cap sync android` → temurin 21 → `gradlew assembleDebug`). Запуск на `ccr-41601d6a-740zkp-bugs2`: **зелёный**, https://github.com/valeratim777/Free-PDF-Reader/actions/runs/48606110251 (обычный CI тоже зелёный, run 48606110114). Gradle-сборка Java-кода bugs-1 подтверждена.
+- **Вынесено из `src/ui/dom.ts`** без смены поведения: `menuPosition` (место меню с учётом `safeInsets` и окна), `shouldDismissToast` + `HINT_MS` (4,5 с; касание и диалог снимают только «info», меню — все, таймер — любые). `dismissToasts` теперь принимает причину (`'tap' | 'dialog' | 'menu'`).
+- **Тесты:** `tests/bugs-ui.test.ts` — 15 новых (телефон 390×844 с полосами 24/48, десктоп 1280×800, меню у нижнего края, длинное меню, боковые вырезы, подсказки, не-PDF через `looksLikePdf`). `npm test` 108/108, typecheck и build чисто, предупреждений 0.
+- **QA:** `clickable.mjs` — 1025 проверок, 0 проблем (390 / 390+полосы / 1280); `smoke.mjs` — 40/40, ошибок консоли 0.
+- **Манифест:** фильтры `octet-stream` и `*/*`+`.pdf` оставлены осознанно (мессенджеры шлют PDF как octet-stream); не-PDF отсекается проверкой заголовка `%PDF` → сообщение «Это не PDF-файл» (тест `looksLikePdf`, `app.ts` показывает `notPdf`). Решение записано комментарием в манифесте.
+- **Ограничение:** `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` после убитого процесса — файл повторно не открывается (выбрать из «Недавних»); комментарий в `FilesPlugin.java`.
+- `clickable-before.md` — добавлена пометка о ложных срабатываниях скрипта.
+- Слабо: `get_session` исполнителя показывает 0 токенов; контекст по `ctx.sh` ≈147 тыс. на середине работы.
