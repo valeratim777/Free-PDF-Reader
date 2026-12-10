@@ -130,6 +130,7 @@ export async function ocrDialog(pageIndex: number): Promise<void> {
 
 async function runOcr(list: { page: DocPage; no: number }[], langs: OcrLang[]): Promise<void> {
   const ctl = new AbortController();
+  let engine: Engine | null = null;
   const bar = h('div.ocr-bar', {}, h('div.ocr-fill'));
   const fill = bar.firstElementChild as HTMLElement;
   const label = h('p.ocr-status', { role: 'status', 'aria-live': 'polite' }, t('ocrLoading'));
@@ -139,13 +140,15 @@ async function runOcr(list: { page: DocPage; no: number }[], langs: OcrLang[]): 
     dismissValue: true,
     actions: [{ label: t('ocrStop'), value: true, danger: true }],
   }).then((v) => {
-    if (v) ctl.abort();
+    if (v) {
+      ctl.abort();
+      // Cut off the page being recognized right now; pages already done are kept.
+      void engine?.terminate().catch(() => {});
+    }
   });
-  let engine: Engine | null = null;
   let report: OcrReport | null = null;
   try {
     engine = await createEngine(langs);
-    const started = Date.now();
     report = await recognizePages(list, engine, {
       render: renderForOcr,
       existingText,
@@ -155,7 +158,6 @@ async function runOcr(list: { page: DocPage; no: number }[], langs: OcrLang[]): 
         label.textContent = done >= count ? t('ocrSaving') : t('ocrProgress', { page: no, done: done + 1, n: count });
       },
     });
-    void started;
   } catch (e) {
     dismissTopDialog();
     toast(t('ocrFailed', { msg: String((e as Error).message ?? e) }), 'error', 8000);

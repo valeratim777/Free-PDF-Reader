@@ -79,8 +79,12 @@ export async function recognizePages(pages: { page: DocPage; no: number }[], eng
     } else {
       const c = await hooks.render(page);
       try {
-        const raw = await engine.recognize(c);
-        if (hooks.signal?.aborted) return { layers, skipped, stopped: true };
+        const raw = await engine.recognize(c).catch((e) => {
+          // Stopping terminates the recognizer mid-page: that page is simply not recognized.
+          if (hooks.signal?.aborted) return null;
+          throw e;
+        });
+        if (!raw || hooks.signal?.aborted) return { layers, skipped, stopped: true };
         layers.set(page.id, toLayer(raw, c.width, c.height, page.rot));
       } finally {
         c.width = 0;

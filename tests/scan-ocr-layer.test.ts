@@ -42,19 +42,43 @@ describe('OCR layer', () => {
     expect((await PDFDocument.load(out)).getPageCount()).toBe(1);
   });
 
-  it('places the words where they were seen, also on a page turned by the user', async () => {
-    const bytes = await pdfOf();
-    const layer = toLayer({ words: [{ text: 'Top', bbox: { x0: 0, y0: 0, x1: 100, y1: 50 } }] }, 600, 800);
-    const out = await buildPdf(await inputFor(bytes, [page({ ocr: layer })]));
-    const pdf = await pdfjs.getDocument({ data: out.slice(), useSystemFonts: false, disableFontFace: true }).promise;
-    const tc = await (await pdf.getPage(1)).getTextContent();
-    const it = tc.items.find((i) => 'str' in i && i.str === 'Top') as { transform: number[] };
+  it('places the words where they were seen on an upright page', async () => {
+    const t = await topLeftWord(0, 600, 800);
     // Top-left of an 800-high page: baseline near the top (y close to 800), x near 0.
-    expect(it.transform[4]).toBeLessThan(5);
-    expect(it.transform[5]).toBeGreaterThan(740);
-    await pdf.loadingTask.destroy();
+    expect(t[4]).toBeLessThan(5);
+    expect(t[5]).toBeGreaterThan(740);
+    expect(Math.abs(t[1])).toBeLessThan(1e-6);
+  });
+
+  it('places the words where they were seen on a page turned by the user (90 and 270)', async () => {
+    // The scan was recognized as seen on screen (800 wide x 600 high after the turn);
+    // "Top" sits in the screen's top-left corner.
+    const a = await topLeftWord(90, 800, 600);
+    // Turned 90° clockwise, the screen's top-left is the page's bottom-left corner and the text runs upward.
+    expect(a[0]).toBeCloseTo(0, 5);
+    expect(a[1]).toBeGreaterThan(0);
+    expect(a[4]).toBeGreaterThan(0);
+    expect(a[4]).toBeLessThan(60);
+    expect(a[5]).toBeLessThan(5);
+    const b = await topLeftWord(270, 800, 600);
+    // Turned 270°, the top-left is the page's top-right corner and the text runs downward.
+    expect(b[0]).toBeCloseTo(0, 5);
+    expect(b[1]).toBeLessThan(0);
+    expect(b[4]).toBeGreaterThan(540);
+    expect(b[5]).toBeGreaterThan(795);
   });
 });
+
+async function topLeftWord(rot: number, w: number, h: number): Promise<number[]> {
+  const bytes = await pdfOf();
+  const layer = toLayer({ words: [{ text: 'Top', bbox: { x0: 0, y0: 0, x1: 100, y1: 50 } }] }, w, h, rot);
+  const out = await buildPdf(await inputFor(bytes, [page({ rot, ocr: layer })]));
+  const pdf = await pdfjs.getDocument({ data: out.slice(), useSystemFonts: false, disableFontFace: true }).promise;
+  const tc = await (await pdf.getPage(1)).getTextContent();
+  const it = tc.items.find((i) => 'str' in i && i.str === 'Top') as { transform: number[] };
+  await pdf.loadingTask.destroy();
+  return it.transform;
+}
 
 describe('OCR run', () => {
   const engine = (calls: number[]): Engine => ({
@@ -91,6 +115,24 @@ describe('OCR run', () => {
     });
     expect(rep.stopped).toBe(true);
     expect(rep.layers.size).toBe(0);
+  });
+
+  it('stops in the middle of a page when the recognizer is cut off, keeping finished pages', async () => {
+    const pages = [1, 2, 3].map((n) => ({ page: page({ id: `p${n}` }), no: n }));
+    const ctl = new AbortController();
+    let n = 0;
+    const rep = await recognizePages(pages, {
+      async recognize() {
+        if (++n === 2) {
+          ctl.abort();
+          throw new Error('worker terminated');
+        }
+        return raw;
+      },
+      async terminate() {},
+    }, { render: async () => canvas(), existingText: async () => 0, signal: ctl.signal });
+    expect(rep.stopped).toBe(true);
+    expect([...rep.layers.keys()]).toEqual(['p1']);
   });
 
   it('counts text characters and builds the language string', () => {

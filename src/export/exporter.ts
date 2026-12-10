@@ -539,7 +539,6 @@ export async function buildPdf(input: ExportInput, opts: ExportOptions = {}): Pr
     // `info` already describes the cropped page; the text and the crop start from the whole one.
     const whole = p.crop || p.ocr ? input.pageInfo({ ...p, crop: undefined }) : info;
     if (p.ocr?.words.length) {
-      pg.translateContent(0, 0);
       await drawOcrText(pg, whole.view, p.ocr, whole.rotate, res);
     }
     if (p.crop && !isEmptyCrop(p.crop)) {

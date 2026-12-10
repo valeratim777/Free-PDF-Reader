@@ -1,6 +1,6 @@
 // Copies runtime assets that pdf.js and the text tools need into public/.
 // Runs automatically before `dev` and `build`.
-import { cpSync, mkdirSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,5 +41,18 @@ for (const f of ['tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.j
 for (const l of ['eng', 'rus', 'spa']) {
   cpSync(join(nm, '@tesseract.js-data', l, '4.0.0_best_int', `${l}.traineddata.gz`), join(ocr, 'lang', `${l}.traineddata.gz`));
 }
-cpSync(join(nm, 'tesseract.js', 'LICENSE.md'), join(ocr, 'LICENSE.txt'));
+cpSync(join(nm, 'tesseract.js', 'LICENSE.md'), join(ocr, 'LICENSE-tesseract.js.txt'));
+cpSync(join(nm, 'tesseract.js-core', 'LICENSE'), join(ocr, 'LICENSE-tesseract.js-core.txt'));
+// The language data (tessdata_best, Apache-2.0) has no license file in its npm package: ship the Apache-2.0 text.
+cpSync(join(nm, 'tesseract.js-core', 'LICENSE'), join(ocr, 'LICENSE-tessdata.txt'));
+writeFileSync(
+  join(ocr, 'NOTICE.txt'),
+  [
+    'OCR components shipped with PDF Reader:',
+    '- tesseract.js (worker) - Apache-2.0 - LICENSE-tesseract.js.txt',
+    '- tesseract.js-core (Tesseract engine, WebAssembly) - Apache-2.0 - LICENSE-tesseract.js-core.txt',
+    '- tessdata_best language data (eng, rus, spa) - Apache-2.0 - LICENSE-tessdata.txt',
+    '',
+  ].join('\n'),
+);
 console.log('assets copied');

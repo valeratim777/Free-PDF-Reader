@@ -34,13 +34,13 @@
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.5.3",
-    "@tesseract.js-data/eng": "^1.0.0",
-    "@tesseract.js-data/rus": "^1.0.0",
-    "@tesseract.js-data/spa": "^1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
     "dejavu-fonts-ttf": "^2.37.3",
     "electron": "^45.0.0",
     "electron-builder": "^26.18.0",
-    "tesseract.js-core": "^6.1.2",
+    "tesseract.js-core": "6.1.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.7",
     "vitest": "^5.0.5"
