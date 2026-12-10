@@ -482,3 +482,59 @@ function saveText(results: PageResult[], to: string): void {
   });
   downloadBlob(new Blob([parts.join('\n')], { type: 'text/plain;charset=utf-8' }), suggestedName().replace(/\.pdf$/i, `-${to}.txt`));
 }
+
+// ---------------- selected text ----------------
+
+/** Small card with the translation of `text` into the interface language (source language is detected). */
+export async function translateSelection(text: string): Promise<void> {
+  const src = text.replace(/\s+/g, ' ').trim().slice(0, 1500);
+  if (!src) return;
+  const to = getLang();
+  const prefs = loadPrefs();
+  const out = h('p.tr-sel-out', { 'aria-live': 'polite' });
+  const note = h('p.tr-note');
+  const online = h('button.btn.btn-small', { type: 'button' }, t('translateSelOnline'));
+  const ctrl = new AbortController();
+  const show = (msg: string) => (out.textContent = msg);
+  const go = async (useDevice: boolean) => {
+    online.hidden = true;
+    show(t('translateSelWorking'));
+    let engine: Engine | null = null;
+    try {
+      let from = 'auto';
+      if (useDevice) {
+        from = (await detectLanguage(src, ctrl.signal)) ?? '';
+        if (!from) throw new TranslateError('detect');
+        if (deviceCode(from) === deviceCode(to)) throw new TranslateError('same');
+        engine = await deviceEngine(from, to, ctrl.signal, () => {});
+        note.textContent = t('translateDeviceNote');
+      } else {
+        engine = googleEngine('auto', to, httpGet);
+        note.textContent = t('translateOnlineNote');
+      }
+      show((await engine.translate([src], ctrl.signal))[0] ?? '');
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      show(errorText(e));
+      online.hidden = useDevice === false;
+      if (useDevice) online.hidden = false;
+    } finally {
+      engine?.dispose();
+    }
+  };
+  online.addEventListener('click', () => void go(false));
+  deviceProbe ??= deviceAvailable();
+  const deviceOk = prefs.engine === 'device' && (await deviceProbe);
+  // Without a built-in translator the text goes online only after an explicit tap (the warning is shown first).
+  online.hidden = deviceOk;
+  note.textContent = deviceOk ? t('translateDeviceNote') : t('translateOnlineNote');
+  if (deviceOk) void go(true);
+  else show('');
+  await dialog<boolean>({
+    title: t('translateSelTitle'),
+    body: h('div.tr-sel', {}, h('blockquote.tr-sel-src', {}, src), out, note, online),
+    actions: [{ label: t('close'), value: true, primary: true }],
+    dismissValue: true,
+  });
+  ctrl.abort();
+}

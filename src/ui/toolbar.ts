@@ -157,8 +157,8 @@ export class TopBar {
     private viewer: Viewer,
     actions: ToolbarActions,
   ) {
-    this.undoBtn = iconButton(Undo2, `${t('undo')} (${MOD}Z)`, () => store.undo(), 'doc-only');
-    this.redoBtn = iconButton(Redo2, `${t('redo')} (${MOD}Y)`, () => store.redo(), 'doc-only');
+    this.undoBtn = iconButton(Undo2, `${t('undo')} (${MOD}Z)`, () => store.undo(), 'doc-only desktop-only');
+    this.redoBtn = iconButton(Redo2, `${t('redo')} (${MOD}Y)`, () => store.redo(), 'doc-only desktop-only');
     const more = iconButton(EllipsisVertical, t('more'), () => actions.more(more));
     more.setAttribute('aria-haspopup', 'menu');
     this.saveBtn = h(
@@ -184,7 +184,7 @@ export class TopBar {
       h(
         'div.bar-left',
         {},
-        iconButton(PanelLeft, t('sidebar'), () => actions.toggleSidebar(), 'doc-only'),
+        iconButton(PanelLeft, t('sidebar'), () => actions.toggleSidebar(), 'doc-only desktop-only'),
         brand,
         iconButton(FolderOpen, `${t('open')} (${MOD}O)`, () => actions.open()),
         this.fileName,
@@ -212,7 +212,7 @@ export class TopBar {
       h(
         'div.bar-right',
         {},
-        iconButton(Search, `${t('search')} (${MOD}F)`, () => actions.search(), 'doc-only'),
+        iconButton(Search, `${t('search')} (${MOD}F)`, () => actions.search(), 'doc-only desktop-only'),
         this.undoBtn,
         this.redoBtn,
         iconButton(Printer, `${t('print')} (${MOD}P)`, () => actions.print(), 'doc-only desktop-only'),

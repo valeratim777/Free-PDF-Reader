@@ -45,6 +45,7 @@ import { Tools, type SnapshotRequest, type Tool } from './annotations/tools';
 import { Sidebar } from './ui/sidebar';
 import { Search } from './ui/search';
 import type { IconNode } from 'lucide';
+import { PhoneBar } from './ui/phoneBar';
 import { phoneMenuLayout } from './ui/phoneMenu';
 import { MOD, PropsBar, TOOL_INFO, TopBar, ToolBar, logo } from './ui/toolbar';
 import { helpDialog } from './features/help';
@@ -63,7 +64,7 @@ import { clearSession, flushSession, loadSession, markRestored, peekSession, sch
 import { clearRecent, forgetCurrent, listRecent, notePage, recentBytes, rememberOpened, removeRecent, resumeEntry, type RecentFile } from './features/recent';
 import { takeSnapshot } from './features/snapshot';
 import { compressDialog } from './features/compress';
-import { translateDialog } from './features/translate';
+import { translateDialog, translateSelection } from './features/translate';
 import { scanDocument } from './features/scan';
 import { bookmarkedPages, isBookmarked, toggleBookmark } from './features/bookmarks';
 import { checkForUpdates, isInstalledApp } from './features/update';
@@ -135,12 +136,13 @@ export class App {
     this.topbar = new TopBar(this.viewer, actions);
     this.toolbar = new ToolBar(this.tools, actions);
     this.props = new PropsBar(this.tools, actions);
+    const phonebar = new PhoneBar(actions);
     this.badge = h('button#pageBadge', { type: 'button', title: t('goToPage'), onclick: () => void this.goToPagePrompt() });
     this.welcome = h('div#welcome');
     const viewerWrap = h('section#viewerWrap', {}, viewerEl, this.search.el, this.badge, this.welcome);
     const backdrop = h('div.side-backdrop', { onclick: () => this.sidebar.toggle(false) });
     this.dropOverlay = h('div#dropOverlay', { 'aria-hidden': 'true' }, h('div.drop-card', {}, icon(FolderOpen, 40), h('span')));
-    this.root.append(this.topbar.el, this.toolbar.el, this.props.el, h('main#main', {}, this.sidebar.el, backdrop, viewerWrap), this.dropOverlay);
+    this.root.append(this.topbar.el, phonebar.el, this.toolbar.el, this.props.el, h('main#main', {}, this.sidebar.el, backdrop, viewerWrap), this.dropOverlay);
 
     installGestures(this.viewer, {
       isHandTool: () => this.tools.tool === 'hand',
@@ -152,6 +154,8 @@ export class App {
     viewerEl.addEventListener('bookmarks', () => this.markBookmarks());
     this.applyViewPrefs();
     this.tools.setTool('select');
+    this.tools.addEventListener('selfind', (e) => this.findText((e as CustomEvent<string>).detail));
+    this.tools.addEventListener('seltranslate', (e) => void translateSelection((e as CustomEvent<string>).detail));
     this.tools.addEventListener('snapshot', (e) => {
       const { pageId, rect } = (e as CustomEvent<SnapshotRequest>).detail;
       this.tools.setTool('select');
@@ -590,6 +594,12 @@ export class App {
     if (window.innerWidth > 760 && wantSidebar) this.sidebar.toggle(true);
     this.topbar.update();
     this.firstRunTip();
+  }
+
+  /** Opens the search bar with `text` (long selections are cut to one line). */
+  private findText(text: string): void {
+    this.search.open();
+    this.search.setQuery(text.replace(/\s+/g, ' ').trim().slice(0, 80));
   }
 
   /** One-time pointer to the tools and the help, shown with the first document. */

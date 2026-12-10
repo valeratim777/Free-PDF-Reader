@@ -23,7 +23,8 @@ import { stampBox } from '../decor';
 import { renderAnn, svg } from './render';
 import type { Viewer } from '../viewer/viewer';
 import type { PageView } from '../viewer/pageView';
-import { h, icon, toast } from '../ui/dom';
+import { h, icon, safeInsets, toast } from '../ui/dom';
+import { buildSelectionBar, selectionBarPosition } from '../ui/selectionBar';
 import { Copy, Eraser, RotateCw, SquarePen, Trash2 } from 'lucide';
 import { rawTextContent } from '../text';
 
@@ -879,6 +880,44 @@ export class Tools extends EventTarget {
   private showSelPopup(sel: Selection): void {
     this.hideSelPopup();
     const r = sel.getRangeAt(0).getBoundingClientRect();
+    if (this.tool === 'select' || this.tool === 'hand') {
+      const text = sel.toString();
+      const done = () => {
+        window.getSelection()?.removeAllRanges();
+        this.hideSelPopup();
+      };
+      const bar = buildSelectionBar({
+        highlight: () => void this.markupFromSelection('highlight'),
+        underline: () => void this.markupFromSelection('underline'),
+        note: () => {
+          const first = Array.from(sel.getRangeAt(0).getClientRects()).find((q) => q.width > 0.5);
+          const pv = first && this.viewer.viewAtPoint(first.left + first.width / 2, first.top + first.height / 2);
+          if (first && pv) {
+            const p = pv.toUser(first.left, first.top);
+            done();
+            this.newNote(pv, p);
+          }
+        },
+        copy: () => {
+          void navigator.clipboard?.writeText(text).then(() => toast(t('copied')));
+          done();
+        },
+        find: () => {
+          done();
+          this.dispatchEvent(new CustomEvent('selfind', { detail: text }));
+        },
+        translate: () => {
+          done();
+          this.dispatchEvent(new CustomEvent('seltranslate', { detail: text }));
+        },
+      });
+      document.body.append(bar);
+      const pos = selectionBarPosition(r, bar.offsetWidth, bar.offsetHeight, { width: window.innerWidth, height: window.innerHeight }, safeInsets());
+      bar.style.left = `${pos.left}px`;
+      bar.style.top = `${pos.top}px`;
+      this.selPopup = bar;
+      return;
+    }
     const btn = (label: string, fn: () => void) =>
       h('button', { type: 'button', onpointerdown: (e: Event) => e.preventDefault(), onclick: fn }, label);
     const pop = h(

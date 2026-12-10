@@ -1663,8 +1663,8 @@ body.presenting .page {
 
 @media (max-width: 760px) {
   #app {
-    grid-template-rows: calc(var(--topbar-h) + var(--safe-top)) 1fr auto auto;
-    grid-template-areas: 'top' 'main' 'props' 'tools';
+    grid-template-rows: calc(var(--topbar-h) + var(--safe-top)) 1fr auto auto auto;
+    grid-template-areas: 'top' 'main' 'props' 'phone' 'tools';
   }
 
   #toolbar {
@@ -2930,4 +2930,46 @@ html[data-theme='dark'] body.eyecare #viewer {
   margin-left: auto;
   color: var(--muted, #6b7280);
   padding-left: 8px;
+}
+
+#phonebar {
+  grid-area: phone;
+  display: none !important;
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+#phonebar .icon-btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  body.has-doc #phonebar {
+    display: flex !important;
+  }
+}
+
+.sel-bar {
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+}
+
+.tr-sel-src {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  max-height: 20vh;
+  overflow: auto;
+  color: var(--muted, #6b7280);
+}
+
+.tr-sel-out {
+  font-size: 16px;
+  white-space: pre-wrap;
+  min-height: 1.5em;
 }

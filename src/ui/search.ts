@@ -124,6 +124,12 @@ export class Search {
     this.input.select();
   }
 
+  /** Puts `text` into the search field and searches for it. */
+  setQuery(text: string): void {
+    this.input.value = text;
+    void this.run();
+  }
+
   close(): void {
     this.el.classList.remove('show');
     this.runId++;
