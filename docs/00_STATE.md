@@ -23,11 +23,11 @@
 1.4.0: [x] bugs-1 (9/10)  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
 
 ## Сейчас работает
-- bugs-1 + bugs-1_2: ПРИНЯТ 9/10, влит (15e0d2d). CI на GitHub: «Android check» 48606110251 и «CI» 48606110114 зелёные (7bd59bf) — APK компилируется; npm test 108/108 (+15). Решения: фильтры octet-stream и */*+.pdf оставлены; LAUNCHED_FROM_HISTORY — известное ограничение. Не проверено на настоящем телефоне.
-- `.github/workflows/android-check.yml`: на каждый пуш в `ccr-*` собирает debug-APK (без публикации) — проверка Android для всех пакетов.
-- scan-ocr: приёмка главного — 8,5/10, НЕ принят. runner: npm test 111/111, typecheck и build чисто (0 предупреждений), dist 25 МБ (ocr 16), feat-scan-ocr.mjs OCR 43/43, внешних запросов 0, smoke 40/40; clickable — 1 проблема на 1280 («Перейти к странице» перекрыта `div.textLayer`). reviewer: нет лицензий tesseract.js-core и tessdata в сборке, версии с `^`, мусор в `ocrDialog.ts`, `translateContent(0,0)` в exporter, тест поворота без поворота, «Остановить» только между страницами.
-- scan-ocr_2: сессия `session_01NYZcJ9sQkE7BWyqWNMniZF` (Sonnet, старт 17:51 UTC), ветка `ccr-41601d6a-740zkp-scan-ocr` (та же), бриф `docs/briefs/feat-scan-ocr_2.md`.
-- phone-ui: сессия `session_01NYZcJATizdfuSjS1PVP2ku` (Sonnet, старт 17:39 UTC), ветка `ccr-41601d6a-740zkp-phone-ui`, бриф `docs/briefs/feat-phone-ui.md`; id главного для отчёта берёт из строки 3 этого файла.
+- bugs-1 + bugs-1_2: ПРИНЯТ 9/10, влит (15e0d2d). CI «Android check» и «CI» зелёные (7bd59bf). Не проверено на настоящем телефоне.
+- `.github/workflows/android-check.yml`: на каждый пуш в `ccr-*` собирает debug-APK (без публикации).
+- phone-ui: приёмка d050e01 — 7,5/10, НЕ принят. runner: npm test 119/119, typecheck/build чисто (0 предупр.), smoke 40/40, clickable 966/0, feat-phone-ui 18/0, CI и Android check зелёные, конфликтов с рабочей веткой нет. reviewer: на 390 видны 4 из 6 кнопок панели выделения; нет before.png и кадра «подсказка + меню»; `findText()` в app.ts не назван; мёртвые ключи i18n; лишняя логика translate.ts. Сессия phone-ui архивирована (212 тыс.).
+- phone-ui_2: сессия `session_01NYZcJBYdwHzA5Wv6apUXRK` (Sonnet, старт 18:27 UTC; бриф перезапущен 18:35 — первый пуш ушёл не туда), ветка `ccr-41601d6a-740zkp-phone-ui`, бриф `docs/briefs/feat-phone-ui_2.md`.
+- scan-ocr_2: отчёт e45eb93 (тесты 128, лицензии, точные версии, стоп через terminate) — ревью 7/10, НЕ принят: «Остановить» посреди страницы, вероятно, зависает (terminate в tesseract.js 7.0.0 не отклоняет висящий recognize; тест на моке). Правки (гонка с abort + тест, clickable ×3 на 1280, правообладатель tessdata в NOTICE) отправлены ТОЙ ЖЕ сессии `session_01NYZcJ9sQkE7BWyqWNMniZF` (контекст 155 тыс.) в 18:24 UTC. runner по e45eb93 ещё идёт (включая проверку конфликтов scan-ocr ↔ phone-ui).
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок
