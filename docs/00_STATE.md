@@ -26,6 +26,7 @@
 - bugs-1 + bugs-1_2: ПРИНЯТ 9/10, влит (15e0d2d). CI на GitHub: «Android check» 48606110251 и «CI» 48606110114 зелёные (7bd59bf) — APK компилируется; npm test 108/108 (+15). Решения: фильтры octet-stream и */*+.pdf оставлены; LAUNCHED_FROM_HISTORY — известное ограничение. Не проверено на настоящем телефоне.
 - `.github/workflows/android-check.yml`: на каждый пуш в `ccr-*` собирает debug-APK (без публикации) — проверка Android для всех пакетов.
 - scan-ocr: отчитался 17:35 UTC (ветка `ccr-41601d6a-740zkp-scan-ocr`, 34c1990; отчёт `docs/reports/feat-scan-ocr.md`, лист `docs/reports/feat-scan-ocr/sheet.png`; 111 тестов; dist 10→25 МБ). Сессия архивирована (244 тыс.). Идёт приёмка: `runner` + `reviewer` в главном, фоном.
+- phone-ui: сессия `session_01NYZcJATizdfuSjS1PVP2ku` (Sonnet, старт 17:39 UTC), ветка `ccr-41601d6a-740zkp-phone-ui`, бриф `docs/briefs/feat-phone-ui.md`; id главного для отчёта берёт из строки 3 этого файла.
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок
