@@ -10,6 +10,13 @@ import { dirname, join } from 'node:path';
 import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { DESKTOP, PHONE, freshLoad, launch, openFixture, withServer, writeFixture } from './lib.mjs';
 
+/** Phone menu keeps most items inside collapsed sections: opens them all, then clicks the item. */
+async function menuClick(page, opts) {
+  await page.evaluate(() => document.querySelectorAll('.menu [aria-expanded="false"]').forEach((b) => b.click()));
+  await page.locator('.menu .menu-item', opts).first().click();
+}
+
+
 const args = process.argv.slice(2);
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
 const profile = args.includes('--desktop') ? DESKTOP : PHONE;
@@ -102,7 +109,7 @@ async function run() {
       await page.waitForTimeout(250);
       void arrow;
     }
-    await page.locator('.menu .menu-item', { hasText: label }).first().click();
+    await menuClick(page, { hasText: label });
     await page.waitForTimeout(250);
   };
   const addTypes = async (before, expectType) => {
@@ -114,7 +121,7 @@ async function run() {
   const moreMenu = async (label) => {
     await page.locator('#topbar button[aria-label="Ещё"], #topbar button[title="Ещё"]').first().click();
     await page.waitForSelector('.menu');
-    await page.locator('.menu .menu-item', { hasText: label }).first().click();
+    await menuClick(page, { hasText: label });
     await page.waitForTimeout(300);
   };
   const closeAll = async () => {
@@ -170,7 +177,7 @@ async function run() {
   });
 
   await step('Поиск: найти слово и перейти к нему', async () => {
-    await page.locator('#topbar button[title^="Поиск"]').first().click();
+    await page.locator('button[aria-label^="Поиск"]:visible').first().click();
     await page.waitForSelector('#searchbar input');
     await page.locator('#searchbar input').first().fill('Quality');
     await page.keyboard.press('Enter');
@@ -190,7 +197,7 @@ async function run() {
     await page.waitForTimeout(700);
     const sel = await page.evaluate(() => String(getSelection()));
     expect(sel.trim().length > 0, 'ничего не выделилось');
-    await page.locator('.sel-popup button').first().click({ timeout: 3000 });
+    await page.locator('.sel-popup button', { hasText: /Копировать/ }).first().click({ timeout: 3000 });
     await page.waitForTimeout(300);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip.trim() === sel.trim(), `буфер «${clip}» ≠ выделение «${sel}»`);
@@ -267,7 +274,7 @@ async function run() {
   await step('Штамп', async () => {
     const before = (await model()).types;
     await group('insert');
-    await page.locator('.menu .menu-item', { hasText: /Штамп/ }).first().click();
+    await menuClick(page, { hasText: /Штамп/ });
     await page.waitForTimeout(400);
     // The stamp dialog: take the first stamp.
     const dlg = page.locator('.modal');
@@ -284,7 +291,7 @@ async function run() {
     const before = (await model()).types;
     await group('insert');
     const ch = page.waitForEvent('filechooser', { timeout: 8000 });
-    await page.locator('.menu .menu-item', { hasText: /Изображение/ }).first().click();
+    await menuClick(page, { hasText: /Изображение/ });
     // Phones first ask: gallery or camera.
     const gallery = page.locator('.modal button', { hasText: /галере|Галере/ });
     if (await gallery.count()) await gallery.first().click();
@@ -305,7 +312,7 @@ async function run() {
       await page.evaluate(() => document.querySelectorAll('.page')[0].scrollIntoView());
       await page.waitForTimeout(200);
       await group('insert');
-      await page.locator('.menu .menu-item', { hasText: label }).first().click();
+      await menuClick(page, { hasText: label });
       await page.waitForTimeout(300);
       const b = await pageBox();
       await page.mouse.click(b.x + 250 + 35 * k++, b.y + 160);
@@ -377,13 +384,13 @@ async function run() {
   await step('Закладка на странице', async () => {
     await group('select');
     await moreMenu('Закладка');
-    await page.locator('#topbar button[title="Боковая панель"], #topbar button[aria-label="Боковая панель"]').first().click();
+    await page.locator('button[aria-label="Боковая панель"]:visible').first().click();
     await page.waitForTimeout(300);
     await page.locator('#sidebar button', { hasText: /Закладки/ }).first().click();
     await page.waitForTimeout(300);
     const t = await page.locator('#sidebar').innerText();
     expect(/Страница 1|стр\. ?1|^1$|1/.test(t), `в панели: «${t.replace(/\s+/g, ' ').slice(0, 80)}»`);
-    await page.locator('#topbar button[title="Боковая панель"], #topbar button[aria-label="Боковая панель"]').first().click();
+    await page.locator('button[aria-label="Боковая панель"]:visible').first().click();
     await page.waitForTimeout(300);
   });
 

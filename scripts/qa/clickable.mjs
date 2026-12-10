@@ -236,7 +236,7 @@ async function run() {
 
     // ---- 5. side panel with each tab, search bar, page organizer
     await withDoc();
-    await page.locator('button[title="Боковая панель"], button[aria-label="Боковая панель"]').first().click();
+    await page.locator('button[aria-label="Боковая панель"]:visible').first().click();
     await page.waitForTimeout(400);
     const tabs = await page.evaluate(() => [...document.querySelectorAll('#sidebar [role=tab], #sidebar .tab, #sidebar .side-tab')].map((x) => x.textContent.trim() || x.title));
     await audit('боковая панель');
@@ -246,7 +246,7 @@ async function run() {
       await audit(`боковая панель: ${tabs[i] || i}`);
     }
     await withDoc();
-    await page.locator('button[title^="Поиск"]').first().click();
+    await page.locator('button[aria-label^="Поиск"]:visible').first().click();
     await page.waitForTimeout(300);
     await audit('поиск');
     await withDoc();
