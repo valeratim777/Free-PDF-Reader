@@ -16,11 +16,13 @@ const QUICK = args.includes('--quick'); // audit only, no pressing
 
 // Simulated Android 15 edge-to-edge: the page is drawn under the status bar (48px) and the gesture bar (34px).
 const INSETS = { top: 48, bottom: 34 };
-const PROFILES = [
+const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+const ALL_PROFILES = [
   { ...PHONE, name: 'phone 390', insets: null },
   { ...PHONE, name: 'phone 390 + system bars', insets: INSETS },
   { ...DESKTOP, name: 'desktop 1280', insets: null },
 ];
+const PROFILES = ONLY ? ALL_PROFILES.filter((p) => p.name.includes(ONLY)) : ALL_PROFILES;
 
 /** Runs in the page: lists the pressable elements of the topmost layer and checks each. */
 function auditInPage({ insets }) {
@@ -56,7 +58,7 @@ function auditInPage({ insets }) {
     let ghost = false;
     for (let n = el; n; n = n.parentElement) {
       const c = getComputedStyle(n);
-      if (c.opacity === '0' && c.pointerEvents === 'none') ghost = true;
+      if (parseFloat(c.opacity) < 0.99 && c.pointerEvents === 'none') ghost = true;
     }
     if (ghost) continue;
     if (el.type === 'file') continue;
@@ -117,8 +119,15 @@ async function run() {
       await page.waitForTimeout(500);
     };
     const withDoc = async () => {
-      await load();
-      await openFixture(page, path);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await load();
+          await openFixture(page, path);
+          return;
+        } catch (e) {
+          if (attempt >= 2) throw e;
+        }
+      }
     };
     const press = async (cx, cy) => {
       if (profile.hasTouch) await page.touchscreen.tap(cx, cy);

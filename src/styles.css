@@ -808,11 +808,16 @@ body[data-tool='highlight'] .textLayer ::selection {
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.25s;
-  z-index: 5;
+  z-index: 12;
 }
 
 #pageBadge.show {
   opacity: 1;
+  pointer-events: auto;
+}
+
+body.sidebar-open #pageBadge {
+  display: none;
 }
 
 body:not(.has-doc) #pageBadge {
