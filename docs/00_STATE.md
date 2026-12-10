@@ -25,7 +25,7 @@
 ## Сейчас работает
 - bugs-1: сессия архивирована (к концу 422 тыс.). Код влит в рабочую ветку условно (merge 529c5a3), приёмка завершится после bugs-1_2. Решение главного: фильтры манифеста octet-stream и */*+.pdf оставить (мессенджеры шлют PDF как octet-stream); FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY после убитого процесса — известное ограничение.
 - bugs-1_2: бриф `docs/briefs/bugs-1_2.md` (CI-проверка сборки APK `android-check.yml`, vitest на меню/подсказки, записи в отчёт), ветка `ccr-41601d6a-740zkp-bugs2`, сессия `session_01NYZcJBtkAvTKtSGiz4JtDf` (Sonnet, старт 17:24 UTC).
-- scan-ocr: бриф `docs/briefs/feat-scan-ocr.md`, ветка `ccr-41601d6a-740zkp-scan-ocr`, сессия `session_01NYZcJBoRCUFNRBAh84gB1U` (Sonnet, старт 17:24 UTC), параллельно с bugs-1_2 (файлы не пересекаются). phone-ui — после bugs-1_2 (оба трогают `src/ui/dom.ts`).
+- scan-ocr: отчитался 17:35 UTC (ветка `ccr-41601d6a-740zkp-scan-ocr`, 34c1990; отчёт `docs/reports/feat-scan-ocr.md`, лист `docs/reports/feat-scan-ocr/sheet.png`; 111 тестов; dist 10→25 МБ). Сессия архивирована (244 тыс.). Идёт приёмка: `runner` + `reviewer` в главном, фоном.
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок
