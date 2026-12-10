@@ -19,8 +19,8 @@
 1.4.0: [ ] bugs-1 (открытие файлов, кнопки, поломки)  [ ] spec-1 (сравнение с Adobe/WPS/Xodo, план)  [ ] пакеты функций  [ ] интеграция  [ ] QA  [ ] релиз 1.4.0
 
 ## Сейчас работает
-- bugs-1: бриф `docs/briefs/bugs-1.md`, ветка `ccr-41601d6a-740zkp-bugs`, сессия — см. ниже.
-- spec-1: бриф `docs/briefs/spec-1.md`, ветка `ccr-41601d6a-740zkp-spec`, сессия — см. ниже.
+- bugs-1: сессия `session_01NYZcJBH35sC75ixbPcFueP` (Sonnet), ветка `ccr-41601d6a-740zkp-bugs`, бриф `docs/briefs/bugs-1.md`, запущена 2026-12-10 15:58 UTC; вернёт исправления, `scripts/qa/clickable.mjs`, `scripts/qa/smoke.mjs`, отчёт `docs/reports/bugs-1.md`.
+- spec-1: сессия `session_01NYZcJAc3oCL7Ndi81QbwGC` (Sonnet), ветка `ccr-41601d6a-740zkp-spec`, бриф `docs/briefs/spec-1.md`, запущена 2026-12-10 15:58 UTC; вернёт `docs/spec/competitors.md`, `docs/spec/plan.md`, брифы `docs/briefs/feat-*.md`.
 
 ## Цифры последних проверок
 2026-11-25, коммит 2544587: `npm run typecheck` — без ошибок; `npm test` — 69 прошло / 0 упало; `npm run build` — ок. Сборка «Build apps» v1.3.0 — все задания успешны.
