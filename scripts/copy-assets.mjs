@@ -29,4 +29,17 @@ for (const f of [
   cpSync(join(fontsSrc, f), join(fontsDst, f));
 }
 cpSync(join(nm, 'dejavu-fonts-ttf', 'LICENSE'), join(fontsDst, 'LICENSE.txt'));
+
+// OCR (tesseract.js): worker, engine and language data are shipped with the app,
+// so recognition never fetches anything from the internet.
+const ocr = join(pub, 'ocr');
+mkdirSync(join(ocr, 'lang'), { recursive: true });
+cpSync(join(nm, 'tesseract.js', 'dist', 'worker.min.js'), join(ocr, 'worker.min.js'));
+for (const f of ['tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js']) {
+  cpSync(join(nm, 'tesseract.js-core', f), join(ocr, f));
+}
+for (const l of ['eng', 'rus', 'spa']) {
+  cpSync(join(nm, '@tesseract.js-data', l, '4.0.0_best_int', `${l}.traineddata.gz`), join(ocr, 'lang', `${l}.traineddata.gz`));
+}
+cpSync(join(nm, 'tesseract.js', 'LICENSE.md'), join(ocr, 'LICENSE.txt'));
 console.log('assets copied');

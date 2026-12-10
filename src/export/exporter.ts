@@ -21,7 +21,9 @@ import {
   PDFString,
   PDFTextField,
   closePath,
+  beginText,
   concatTransformationMatrix,
+  endText,
   degrees,
   fillAndStroke,
   lineTo,
@@ -30,15 +32,20 @@ import {
   pushGraphicsState,
   rgb,
   setFillingRgbColor,
+  setFontAndSize,
   setLineWidth,
   setStrokingRgbColor,
+  setTextMatrix,
+  setTextRenderingMode,
+  showText,
   stroke,
   type PDFFont,
   type PDFImage,
   type PDFPage,
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
-import type { Annotation, Asset, DocPage, DocState, FontKey, NoteAnn, Rect } from '../model';
+import type { Annotation, Asset, DocPage, DocState, FontKey, NoteAnn, OcrLayer, Rect } from '../model';
+import { croppedBox, isEmptyCrop } from './cropMath';
 import {
   arrowHead,
   baselineOf,
@@ -119,7 +126,7 @@ export async function loadPdfLib(data: SourceData): Promise<PDFDocument> {
   }
 }
 
-class Resources {
+export class Resources {
   private fonts = new Map<string, Promise<PDFFont>>();
   private images = new Map<string, Promise<PDFImage>>();
   constructor(
@@ -323,6 +330,37 @@ function addNoteAnnotation(doc: PDFDocument, page: PDFPage, a: NoteAnn): void {
   page.node.addAnnot(ctx.register(annot));
 }
 
+/**
+ * Writes recognized words under the page as invisible text (render mode 3): nothing
+ * changes on screen, but search, selection and copy find the words. Each word is
+ * stretched to the width of its box.
+ */
+export async function drawOcrText(page: PDFPage, view: number[], layer: OcrLayer, ownRotate: number, res: Resources): Promise<void> {
+  const f = visualFrame(view, (ownRotate + layer.rot) % 360);
+  const font = await res.font('sans', false);
+  page.setFont(font);
+  const fontKey = (page as unknown as { fontKey: string }).fontKey;
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...frameMatrixUp(f)));
+  page.pushOperators(beginText(), setTextRenderingMode(3));
+  for (const w of layer.words) {
+    const bw = (w.x1 - w.x0) * f.w;
+    const bh = (w.y1 - w.y0) * f.h;
+    const size = Math.max(1, bh * 0.8);
+    try {
+      const natural = font.widthOfTextAtSize(w.t, size);
+      const sx = natural > 0 ? Math.min(8, Math.max(0.1, bw / natural)) : 1;
+      page.pushOperators(
+        setFontAndSize(fontKey, size),
+        setTextMatrix(sx, 0, 0, 1, w.x0 * f.w, -(w.y1 * f.h - bh * 0.2)),
+        showText(font.encodeText(w.t)),
+      );
+    } catch {
+      // A character the font does not have: leave that word out.
+    }
+  }
+  page.pushOperators(endText(), popGraphicsState());
+}
+
 async function drawDecorations(page: PDFPage, view: number[], rotation: number, state: DocState, index: number, total: number, res: Resources): Promise<void> {
   const { watermark: w, numbering: n } = state;
   if (!w && !n) return;
@@ -497,6 +535,17 @@ export async function buildPdf(input: ExportInput, opts: ExportOptions = {}): Pr
     const info = input.pageInfo(p);
     const rotation = (info.rotate + p.rot) % 360;
     pg.setRotation(degrees(rotation));
+    // scan-ocr: the invisible text of a recognized scan, then the crop frame.
+    // `info` already describes the cropped page; the text and the crop start from the whole one.
+    const whole = p.crop || p.ocr ? input.pageInfo({ ...p, crop: undefined }) : info;
+    if (p.ocr?.words.length) {
+      pg.translateContent(0, 0);
+      await drawOcrText(pg, whole.view, p.ocr, whole.rotate, res);
+    }
+    if (p.crop && !isEmptyCrop(p.crop)) {
+      const b = croppedBox(whole.view, rotation, p.crop);
+      pg.setCropBox(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    }
     const anns = state.anns.filter((a) => a.pageId === p.id);
     if (!anns.length && !hasDecor) continue;
     // A translated page should not keep the original text hidden under the translation.
