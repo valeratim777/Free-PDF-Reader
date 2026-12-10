@@ -80,6 +80,8 @@ public class FilesPlugin extends Plugin {
         if (intent == null || intent.getBooleanExtra(HANDLED, false)) return;
         // Android re-delivers the old intent when the app is brought back from the recent-apps list;
         // that is not a new request to open the file.
+        // Known limitation: if the process was killed, the system may still mark the fresh launch as
+        // LAUNCHED_FROM_HISTORY; the file is then not re-opened (the user picks it from "Recent").
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         String action = intent.getAction();
         final List<Uri> uris = new ArrayList<>();
