@@ -23,7 +23,7 @@
 1.4.0: [ ] bugs-1  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
 
 ## Сейчас работает
-- bugs-1: сессия `session_01NYZcJBH35sC75ixbPcFueP` (Sonnet), ветка `ccr-41601d6a-740zkp-bugs` (последний коммит 9b937d5), бриф `docs/briefs/bugs-1.md` (+ подсказка «Tip…» и тап по странице). Контекст > 360 тыс.: новых задач НЕ давать; ему велено доделать, отчёт `docs/reports/bugs-1.md`, `send_message` сюда (маршрут обновлён 16:37). После отчёта — `archive_session`; правки, если будут, — новой сессией с передачей. Плановая проверка раз в час: send_later trig_01GyCHH45djir3xEdrFFKjj2 в 17:40 UTC.
+- bugs-1: отчитался 17:07 UTC (ветка `ccr-41601d6a-740zkp-bugs`, b66a8d0; отчёт `docs/reports/bugs-1.md`, лист `docs/reports/bugs-1/sheet.png`; самооценка 8,5; Gradle не собран из-за 429 Maven Central). Сессия архивирована (контекст к концу 422 тыс.). Идёт приёмка: `runner` (npm ci/test/typecheck/build, clickable, smoke, gradle) и `reviewer` (дифф по брифу) — в главном, фоном.
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок
