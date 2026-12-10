@@ -523,18 +523,26 @@ export async function translateSelection(text: string): Promise<void> {
     }
   };
   online.addEventListener('click', () => void go(false));
-  deviceProbe ??= deviceAvailable();
-  const deviceOk = prefs.engine === 'device' && (await deviceProbe);
-  // Without a built-in translator the text goes online only after an explicit tap (the warning is shown first).
-  online.hidden = deviceOk;
-  note.textContent = deviceOk ? t('translateDeviceNote') : t('translateOnlineNote');
-  if (deviceOk) void go(true);
-  else show('');
-  await dialog<boolean>({
+  note.textContent = t('translateSelWorking');
+  online.hidden = true;
+  const closed = dialog<boolean>({
     title: t('translateSelTitle'),
     body: h('div.tr-sel', {}, h('blockquote.tr-sel-src', {}, src), out, note, online),
     actions: [{ label: t('close'), value: true, primary: true }],
     dismissValue: true,
   });
+  // The card opens at once; the check for the built-in translator may take a moment.
+  deviceProbe ??= deviceAvailable();
+  void deviceProbe.then((ok) => {
+    if (ctrl.signal.aborted) return;
+    // Without a built-in translator the text goes online only after an explicit tap (the warning is shown first).
+    if (ok && prefs.engine === 'device') void go(true);
+    else {
+      online.hidden = false;
+      note.textContent = t('translateOnlineNote');
+      show('');
+    }
+  });
+  await closed;
   ctrl.abort();
 }

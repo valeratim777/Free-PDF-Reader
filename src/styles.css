@@ -2973,3 +2973,11 @@ html[data-theme='dark'] body.eyecare #viewer {
   white-space: pre-wrap;
   min-height: 1.5em;
 }
+
+@media (max-width: 760px) {
+  .sel-bar button {
+    padding: 11px 6px;
+    font-size: 12.5px;
+    flex: 1;
+  }
+}
