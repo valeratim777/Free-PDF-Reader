@@ -65,7 +65,7 @@ import { takeSnapshot } from './features/snapshot';
 import { compressDialog } from './features/compress';
 import { translateDialog } from './features/translate';
 import { scanDocument } from './features/scan';
-import { ocrDialog } from './features/ocr';
+import { ocrDialog } from './features/ocrDialog';
 import { cropDialog } from './features/cropPages';
 import { bookmarkedPages, isBookmarked, toggleBookmark } from './features/bookmarks';
 import { checkForUpdates, isInstalledApp } from './features/update';
