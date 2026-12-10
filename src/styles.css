@@ -13,7 +13,11 @@
   --radius: 10px;
   --topbar-h: 52px;
   --toolbar-h: 48px;
+  /* Android 15+ draws the page under the status and navigation bars; keep bars and buttons out of those zones. */
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   color-scheme: light;
 }
 
@@ -59,8 +63,10 @@ textarea {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: var(--topbar-h) auto auto 1fr;
+  grid-template-rows: calc(var(--topbar-h) + var(--safe-top)) auto auto 1fr;
   grid-template-areas: 'top' 'tools' 'props' 'main';
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 /* ---------- top bar ---------- */
@@ -72,7 +78,7 @@ textarea {
   align-items: center;
   gap: 8px;
   padding: 0 8px;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top);
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   min-width: 0;
@@ -221,9 +227,23 @@ textarea {
   padding: 6px 12px;
   background: var(--panel-2);
   border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  z-index: 14;
+}
+
+/* The settings scroll sideways; the "Done" button stays beside them instead of lying on top. */
+.props-scroll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  z-index: 14;
+}
+
+.props-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 #propsbar.show {
@@ -795,6 +815,10 @@ body[data-tool='highlight'] .textLayer ::selection {
   opacity: 1;
 }
 
+body:not(.has-doc) #pageBadge {
+  display: none;
+}
+
 /* ---------- welcome ---------- */
 
 #welcome {
@@ -988,6 +1012,7 @@ textarea.input {
   justify-content: center;
   padding: 16px;
   z-index: 160; /* above the busy overlay: password prompts appear while loading */
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
   animation: fade 0.15s;
 }
 
@@ -1067,7 +1092,7 @@ textarea.input {
   position: fixed;
   z-index: 90;
   min-width: 230px;
-  max-height: calc(100% - 16px);
+  max-height: calc(100% - 16px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -1332,7 +1357,7 @@ textarea.input {
   align-items: center;
   gap: 4px;
   padding: 8px;
-  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-top: max(8px, var(--safe-top));
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
@@ -1633,7 +1658,7 @@ body.presenting .page {
 
 @media (max-width: 760px) {
   #app {
-    grid-template-rows: var(--topbar-h) 1fr auto auto;
+    grid-template-rows: calc(var(--topbar-h) + var(--safe-top)) 1fr auto auto;
     grid-template-areas: 'top' 'main' 'props' 'tools';
   }
 
@@ -1875,7 +1900,8 @@ body.presenting .page {
 /* ---- tool bar with labels ---- */
 
 #toolbar {
-  padding: 4px 8px;
+  /* The bottom bar on phones must stay above the system navigation bar (taps there never reach the page). */
+  padding: 4px 8px calc(4px + var(--safe-bottom));
 }
 
 .toolbar-inner {
@@ -2446,15 +2472,6 @@ kbd {
 
   #propsbar {
     gap: 10px;
-    padding-right: 0;
-  }
-
-  .prop-done {
-    position: sticky;
-    right: 0;
-    margin-left: auto;
-    box-shadow: -10px 0 10px var(--panel-2);
-    border-radius: 9px 0 0 9px;
   }
 
   .org-btn {

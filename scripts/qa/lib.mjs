@@ -79,9 +79,24 @@ export async function launch(profile) {
 
 /** Opens the fixture through the real file input the app creates for "Open". */
 export async function openFixture(page, path) {
+  page.qaOpening = true;
   const chooser = page.waitForEvent('filechooser', { timeout: 8000 });
   await page.locator('button[title^="Открыть"], button[title^="Open"]').first().click();
-  (await chooser).setFiles(path);
+  await (await chooser).setFiles(path);
+  page.qaOpening = false;
   await page.waitForSelector('canvas', { timeout: 15000 });
   await page.waitForTimeout(800);
+}
+
+/** Loads the app with empty storage (no saved session, no recent files). */
+export async function freshLoad(page) {
+  await page.goto(URL_BASE);
+  await page.evaluate(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const d of (await indexedDB.databases?.()) ?? []) if (d.name) indexedDB.deleteDatabase(d.name);
+    for (const k of await caches.keys()) await caches.delete(k);
+  });
+  await page.goto(URL_BASE);
+  await page.waitForSelector('#topbar', { timeout: 15000 });
 }

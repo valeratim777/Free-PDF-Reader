@@ -226,6 +226,17 @@ export function closeMenu(): boolean {
   return true;
 }
 
+/** Sizes of the system bars the page is drawn under (status bar, navigation bar, cutouts), in px. */
+export function safeInsets(): { top: number; right: number; bottom: number; left: number } {
+  const probe = h('div', { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)' });
+  document.body.append(probe);
+  const cs = getComputedStyle(probe);
+  const v = (x: string) => parseFloat(x) || 0;
+  const r = { top: v(cs.paddingTop), right: v(cs.paddingRight), bottom: v(cs.paddingBottom), left: v(cs.paddingLeft) };
+  probe.remove();
+  return r;
+}
+
 export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   closeMenu();
   document.querySelector('.menu')?.remove();
@@ -250,9 +261,14 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   const r = anchor.getBoundingClientRect();
   const mw = menu.offsetWidth;
   const mh = menu.offsetHeight;
-  let left = Math.min(window.innerWidth - mw - 8, Math.max(8, r.right - mw));
+  const inset = safeInsets();
+  const minTop = 8 + inset.top;
+  const maxBottom = window.innerHeight - 8 - inset.bottom;
+  let left = Math.min(window.innerWidth - mw - 8 - inset.right, Math.max(8 + inset.left, r.right - mw));
   let top = r.bottom + 4;
-  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  if (top + mh > maxBottom) top = Math.max(minTop, r.top - mh - 4);
+  // A tall menu (phone) never starts above or ends below the free area; it scrolls inside it.
+  top = Math.min(Math.max(top, minTop), Math.max(minTop, maxBottom - mh));
   if (r.left < 120 && r.right - mw < 8) left = Math.max(8, r.left);
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
