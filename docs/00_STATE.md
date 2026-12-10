@@ -20,12 +20,13 @@
 
 ## Этапы
 1.3.0: [x] выпуск v1.3.0 (2026-11-25).
-1.4.0: [~] bugs-1 (влит условно, доводка bugs-1_2)  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
+1.4.0: [x] bugs-1 (9/10)  [x] spec-1 (принят 9/10)  [ ] пакеты: phone-ui + scan-ocr → library + reader → forms  [ ] интеграция (версия 1.4.0, README, release-notes)  [ ] QA  [ ] релиз и ссылка на APK пользователю
 
 ## Сейчас работает
-- bugs-1: сессия архивирована (к концу 422 тыс.). Код влит в рабочую ветку условно (merge 529c5a3), приёмка завершится после bugs-1_2. Решение главного: фильтры манифеста octet-stream и */*+.pdf оставить (мессенджеры шлют PDF как octet-stream); FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY после убитого процесса — известное ограничение.
-- bugs-1_2: бриф `docs/briefs/bugs-1_2.md` (CI-проверка сборки APK `android-check.yml`, vitest на меню/подсказки, записи в отчёт), ветка `ccr-41601d6a-740zkp-bugs2`, сессия `session_01NYZcJBtkAvTKtSGiz4JtDf` (Sonnet, старт 17:24 UTC).
-- scan-ocr: бриф `docs/briefs/feat-scan-ocr.md`, ветка `ccr-41601d6a-740zkp-scan-ocr`, сессия `session_01NYZcJBoRCUFNRBAh84gB1U` (Sonnet, старт 17:24 UTC), параллельно с bugs-1_2 (файлы не пересекаются). phone-ui — после bugs-1_2 (оба трогают `src/ui/dom.ts`).
+- bugs-1 + bugs-1_2: ПРИНЯТ 9/10, влит (15e0d2d). CI на GitHub: «Android check» 48606110251 и «CI» 48606110114 зелёные (7bd59bf) — APK компилируется; npm test 108/108 (+15). Решения: фильтры octet-stream и */*+.pdf оставлены; LAUNCHED_FROM_HISTORY — известное ограничение. Не проверено на настоящем телефоне.
+- `.github/workflows/android-check.yml`: на каждый пуш в `ccr-*` собирает debug-APK (без публикации) — проверка Android для всех пакетов.
+- scan-ocr: отчитался 17:35 UTC (ветка `ccr-41601d6a-740zkp-scan-ocr`, 34c1990; отчёт `docs/reports/feat-scan-ocr.md`, лист `docs/reports/feat-scan-ocr/sheet.png`; 111 тестов; dist 10→25 МБ). Сессия архивирована (244 тыс.). Идёт приёмка: `runner` + `reviewer` в главном, фоном.
+- phone-ui: сессия `session_01NYZcJATizdfuSjS1PVP2ku` (Sonnet, старт 17:39 UTC), ветка `ccr-41601d6a-740zkp-phone-ui`, бриф `docs/briefs/feat-phone-ui.md`; id главного для отчёта берёт из строки 3 этого файла.
 - spec-1: принят, влит, сессия архивирована.
 
 ## Цифры последних проверок

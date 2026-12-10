@@ -56,6 +56,22 @@ export function keyName(e: KeyboardEvent): string {
 
 // ---- toasts ----
 
+/** How long a hint (first tip, paged-mode tip) stays on screen, ms. */
+export const HINT_MS = 4500;
+
+export type ToastKind = 'info' | 'error' | 'success';
+export type ToastDismissCause = 'timer' | 'tap' | 'dialog' | 'menu';
+
+/**
+ * Whether a toast of `kind` goes away on `cause`.
+ * A tap or a dialog sends away plain information only (errors/success stay until their time is up);
+ * an opened menu clears everything so no notice lies over the menu items; the timer ends any toast.
+ */
+export function shouldDismissToast(kind: ToastKind, cause: ToastDismissCause): boolean {
+  if (cause === 'timer' || cause === 'menu') return true;
+  return kind === 'info';
+}
+
 let toastHost: HTMLElement | null = null;
 
 export function toast(msg: string, kind: 'info' | 'error' | 'success' = 'info', ms = 3200): void {
@@ -63,7 +79,7 @@ export function toast(msg: string, kind: 'info' | 'error' | 'success' = 'info', 
     toastHost = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
     document.body.appendChild(toastHost);
     // A tap anywhere sends the notices away (they never block the tap itself: they ignore the pointer).
-    document.addEventListener('pointerdown', () => dismissToasts('info'), true);
+    document.addEventListener('pointerdown', () => dismissToasts('tap'), true);
   }
   const el = h('div', { class: `toast toast-${kind}` }, msg);
   toastHost.appendChild(el);
@@ -79,8 +95,11 @@ function removeToast(el: HTMLElement): void {
 }
 
 /** Hides the notices on screen (all, or only the plain information ones: errors stay until their time is up). */
-export function dismissToasts(kind?: 'info'): void {
-  toastHost?.querySelectorAll<HTMLElement>(kind ? `.toast-${kind}` : '.toast').forEach(removeToast);
+export function dismissToasts(cause: ToastDismissCause = 'menu'): void {
+  toastHost?.querySelectorAll<HTMLElement>('.toast').forEach((el) => {
+    const kind = (['error', 'success'] as const).find((k) => el.classList.contains(`toast-${k}`)) ?? 'info';
+    if (shouldDismissToast(kind, cause)) removeToast(el);
+  });
 }
 
 // ---- modal dialogs ----
@@ -115,7 +134,7 @@ export function dismissTopDialog(): boolean {
 }
 
 export function dialog<T>(opts: DialogOptions<T>): Promise<T | undefined> {
-  dismissToasts('info');
+  dismissToasts('dialog');
   return new Promise((resolve) => {
     const backdrop = h('div.modal-backdrop');
     const box = h('div', { class: `modal${opts.wide ? ' modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
@@ -249,10 +268,33 @@ export function safeInsets(): { top: number; right: number; bottom: number; left
   return r;
 }
 
+export interface Insets { top: number; right: number; bottom: number; left: number }
+
+/**
+ * Where a popup menu of size mw×mh goes: below the anchor, flipped above it near the bottom edge,
+ * always inside the free area (window minus system bars, 8 px margin); a tall menu is pinned to the top of the free area.
+ */
+export function menuPosition(
+  r: { top: number; bottom: number; left: number; right: number },
+  mw: number,
+  mh: number,
+  win: { width: number; height: number },
+  inset: Insets,
+): { left: number; top: number } {
+  const minTop = 8 + inset.top;
+  const maxBottom = win.height - 8 - inset.bottom;
+  let left = Math.min(win.width - mw - 8 - inset.right, Math.max(8 + inset.left, r.right - mw));
+  let top = r.bottom + 4;
+  if (top + mh > maxBottom) top = Math.max(minTop, r.top - mh - 4);
+  top = Math.min(Math.max(top, minTop), Math.max(minTop, maxBottom - mh));
+  if (r.left < 120 && r.right - mw < 8) left = Math.max(8, r.left);
+  return { left, top };
+}
+
 export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   closeMenu();
   // Hints must not lie over the menu items.
-  dismissToasts();
+  dismissToasts('menu');
   document.querySelector('.menu')?.remove();
   const menu = h('div.menu', { role: 'menu' });
   items.forEach((it, i) => {
@@ -275,15 +317,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   const r = anchor.getBoundingClientRect();
   const mw = menu.offsetWidth;
   const mh = menu.offsetHeight;
-  const inset = safeInsets();
-  const minTop = 8 + inset.top;
-  const maxBottom = window.innerHeight - 8 - inset.bottom;
-  let left = Math.min(window.innerWidth - mw - 8 - inset.right, Math.max(8 + inset.left, r.right - mw));
-  let top = r.bottom + 4;
-  if (top + mh > maxBottom) top = Math.max(minTop, r.top - mh - 4);
-  // A tall menu (phone) never starts above or ends below the free area; it scrolls inside it.
-  top = Math.min(Math.max(top, minTop), Math.max(minTop, maxBottom - mh));
-  if (r.left < 120 && r.right - mw < 8) left = Math.max(8, r.left);
+  const { left, top } = menuPosition({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }, mw, mh, { width: window.innerWidth, height: window.innerHeight }, safeInsets());
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
   const onDown = (e: Event) => {
