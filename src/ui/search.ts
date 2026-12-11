@@ -125,6 +125,12 @@ export class Search {
   }
 
   /** Puts `text` into the search field and searches for it. */
+  /** Opens the bar with `text` (long selections are cut to one line). */
+  findText(text: string): void {
+    this.open();
+    this.setQuery(text.replace(/\s+/g, ' ').trim().slice(0, 80));
+  }
+
   setQuery(text: string): void {
     this.input.value = text;
     void this.run();

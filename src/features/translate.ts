@@ -516,8 +516,7 @@ export async function translateSelection(text: string): Promise<void> {
     } catch (e) {
       if (ctrl.signal.aborted) return;
       show(errorText(e));
-      online.hidden = useDevice === false;
-      if (useDevice) online.hidden = false;
+      online.hidden = !useDevice;
     } finally {
       engine?.dispose();
     }

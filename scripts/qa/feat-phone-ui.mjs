@@ -38,7 +38,19 @@ await withServer(async () => {
     page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
     await freshLoad(page);
     await openFixture(page, path);
-    await page.waitForTimeout(5200); // first-run tip
+    await page.waitForTimeout(1500);
+    if (tag === 'p') {
+      await snap('tip', 'подсказка-плашка при открытии');
+      await page.locator('#topbar button[aria-label="Ещё"]').first().click();
+      await page.waitForTimeout(300);
+      const tip = await page.locator('.toast').count();
+      const mb = await page.locator('.menu').boundingBox();
+      const overlap = tip > 0 && (await page.locator('.toast').first().evaluate((el, m) => { const q = el.getBoundingClientRect(); return q.bottom > m.y && q.top < m.y + m.height; }, mb));
+      check(!overlap, `390: подсказка не перекрывает открытое меню (подсказок на экране: ${tip})`);
+      await snap('tip-menu', 'подсказка + открытое меню');
+      await page.keyboard.press('Escape');
+    }
+    await page.waitForTimeout(4000); // first-run tip gone
     await snap('doc', 'документ, нижняя панель');
     const y = async (sel) => (await page.locator(sel).first().evaluate((e) => (e.offsetParent ? e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2 : -1)));
     const names = { sidebar: 'button[aria-label^="Боковая панель"]', search: 'button[aria-label^="Поиск"]', undo: 'button[aria-label^="Отменить"]', redo: 'button[aria-label^="Повторить"]' };
@@ -47,6 +59,10 @@ await withServer(async () => {
       const box = await visible.boundingBox();
       if (tag === 'p') check(!!box && box.y + box.height / 2 > H * 0.6, `390: «${k}» в нижних 40 % (y=${box ? Math.round(box.y + box.height / 2) : '—'} из ${H})`);
       else check(!!box && box.y < 80, `1280: «${k}» вверху как раньше (y=${box ? Math.round(box.y) : '—'})`);
+    }
+    if (tag === 'p') {
+      const cls = await page.locator('#toolbar').first().evaluate((e) => e.className);
+      await snap('bottom-row', `нижняя строка (${cls || 'без fade'})`);
     }
     await page.locator('#topbar button[aria-label="Ещё"]').first().click();
     await snap('menu', 'меню «⋮»');
@@ -75,6 +91,16 @@ await withServer(async () => {
           await snap('selbar', 'панель над выделением');
           const b = await page.locator('.sel-bar').boundingBox();
           check(b.x >= 0 && b.x + b.width <= 390 && b.y >= 0, `390: панель в экране (x=${Math.round(b.x)}, w=${Math.round(b.width)})`);
+          const n = await page.locator('.sel-bar button').count();
+          check(n === 6, `390: кнопок в панели ${n} (6)`);
+          for (let i = 0; i < n; i++) {
+            const r = await page.locator('.sel-bar button').nth(i).evaluate((el) => {
+              const q = el.getBoundingClientRect();
+              const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+              return { text: el.textContent, left: q.left, right: q.right, top: q.top, bottom: q.bottom, ok: el === top || el.contains(top), w: innerWidth, h: innerHeight };
+            });
+            check(r.left >= 0 && r.right <= r.w && r.top >= 0 && r.bottom <= r.h && r.ok, `390: «${r.text}» целиком (${Math.round(r.left)}..${Math.round(r.right)} из ${r.w}) и не перекрыта`);
+          }
         }
         const before = await page.evaluate(() => JSON.stringify(window.__annCount ?? 0));
         await page.locator('.sel-bar button', { hasText: btnText }).click();

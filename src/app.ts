@@ -154,7 +154,7 @@ export class App {
     viewerEl.addEventListener('bookmarks', () => this.markBookmarks());
     this.applyViewPrefs();
     this.tools.setTool('select');
-    this.tools.addEventListener('selfind', (e) => this.findText((e as CustomEvent<string>).detail));
+    this.tools.addEventListener('selfind', (e) => this.search.findText((e as CustomEvent<string>).detail));
     this.tools.addEventListener('seltranslate', (e) => void translateSelection((e as CustomEvent<string>).detail));
     this.tools.addEventListener('snapshot', (e) => {
       const { pageId, rect } = (e as CustomEvent<SnapshotRequest>).detail;
@@ -594,12 +594,6 @@ export class App {
     if (window.innerWidth > 760 && wantSidebar) this.sidebar.toggle(true);
     this.topbar.update();
     this.firstRunTip();
-  }
-
-  /** Opens the search bar with `text` (long selections are cut to one line). */
-  private findText(text: string): void {
-    this.search.open();
-    this.search.setQuery(text.replace(/\s+/g, ' ').trim().slice(0, 80));
   }
 
   /** One-time pointer to the tools and the help, shown with the first document. */

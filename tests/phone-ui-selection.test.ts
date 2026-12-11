@@ -24,4 +24,9 @@ describe('selectionBarPosition', () => {
   it('respects the top inset', () => {
     expect(selectionBarPosition(box(150, 10, 250, 20), 200, 40, win, { top: 24, bottom: 0 }).top).toBeGreaterThanOrEqual(32);
   });
+  it('a two-row bar as wide as the window (374 px of 390) sits at the left margin, fully inside', () => {
+    const p = selectionBarPosition(box(150, 300, 250, 320), 374, 92, win);
+    expect(p.left).toBe(8);
+    expect(p.left + 374).toBeLessThanOrEqual(390 - 8);
+  });
 });

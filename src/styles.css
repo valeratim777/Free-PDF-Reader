@@ -2956,7 +2956,6 @@ html[data-theme='dark'] body.eyecare #viewer {
 
 .sel-bar {
   max-width: calc(100vw - 16px);
-  overflow-x: auto;
 }
 
 .tr-sel-src {
@@ -2975,9 +2974,13 @@ html[data-theme='dark'] body.eyecare #viewer {
 }
 
 @media (max-width: 760px) {
+  .sel-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: calc(100vw - 16px);
+  }
   .sel-bar button {
     padding: 11px 6px;
-    font-size: 12.5px;
-    flex: 1;
+    font-size: 13px;
   }
 }

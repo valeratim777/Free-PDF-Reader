@@ -461,8 +461,6 @@ const en = {
   translateSelTitle: 'Translate selection',
   translateSelOnline: 'Translate online',
   translateSelWorking: 'Translating…',
-  translateSelLang: 'From {from} to {to}',
-  menuBack: 'Back',
 };
 
 export type Key = keyof typeof en;
@@ -917,8 +915,6 @@ const ru: Record<Key, string> = {
   translateSelTitle: 'Перевод выделенного',
   translateSelOnline: 'Перевести онлайн',
   translateSelWorking: 'Перевожу…',
-  translateSelLang: 'С {from} на {to}',
-  menuBack: 'Назад',
 };
 
 const tables: Record<string, Record<Key, string>> = { en, ru };
