@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { buildPdf } from '../src/export/exporter';
-import { clampInsets, croppedBox, isEmptyCrop } from '../src/export/cropMath';
+import { toLayer } from '../src/features/ocr';
+import { clampInsets, croppedBox, isEmptyCrop, rotatePage } from '../src/export/cropMath';
 import { inputFor, loadFonts, page, pdfOf } from './scan-ocr-helpers';
 
 beforeAll(loadFonts);
@@ -64,4 +65,19 @@ describe('CropBox in the saved file', () => {
     near([c.x, c.y, c.x + c.width, c.y + c.height], [30, 160, 540, 800]);
     expect(doc.getPage(0).getRotation().angle).toBe(180);
   });
+});
+
+it('keeps the physical crop box when rotated in either direction', () => {
+  for (const turn of [90, -90, 180]) {
+    const original = page({ crop, rot: 90 });
+    const turned = rotatePage(original, turn);
+    near(croppedBox(view, turned.rot, turned.crop!), croppedBox(view, 90, crop));
+    expect(rotatePage(turned, -turn)).toEqual(original);
+  }
+});
+
+it('maps OCR words back from the cropped image to the original page', () => {
+  const raw = { words: [{ text: 'OCR', bbox: { x0: 0, y0: 0, x1: 100, y1: 50 } }] };
+  const [word] = toLayer(raw, 100, 100, 90, crop).words;
+  near([word.x0, word.y0, word.x1, word.y1], [0.1, 0.2, 0.95, 0.6]);
 });

@@ -3,7 +3,8 @@
 import { zipSync } from 'fflate';
 import { store } from '../store';
 import { t } from '../i18n';
-import { uid, type DocPage, type QuarterTurn } from '../model';
+import { uid, type DocPage } from '../model';
+import { rotatePage } from '../export/cropMath';
 import { visualSize } from '../pages';
 import { drawThumb } from './thumbs';
 import { busy, dialog, downloadBlob, field, h, icon, iconButton, keyName, pickFiles, select, toast } from './dom';
@@ -41,7 +42,7 @@ export function openOrganizer(onClose: (focusIndex: number) => void, startIndex 
     const pages = needSel();
     if (!pages) return;
     store.commit('pages', (s) => {
-      for (const p of s.pages) if (selected.has(p.id)) p.rot = ((((p.rot + delta) % 360) + 360) % 360) as QuarterTurn;
+      s.pages = s.pages.map((p) => selected.has(p.id) ? rotatePage(p, delta) : p);
     });
   };
 

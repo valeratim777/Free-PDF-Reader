@@ -4,7 +4,7 @@
 // engine and the language data all come with the app (public/ocr, copied by
 // scripts/copy-assets.mjs): nothing is fetched from the internet, and nothing is loaded
 // until the user asks to recognize.
-import type { DocPage, OcrLayer, OcrWord } from '../model';
+import type { CropInsets, DocPage, OcrLayer, OcrWord } from '../model';
 
 export type OcrLang = 'rus' | 'eng' | 'spa';
 export const OCR_LANGS: OcrLang[] = ['rus', 'eng', 'spa'];
@@ -30,15 +30,18 @@ export function langString(langs: OcrLang[]): string {
 }
 
 /** Words of one recognized image as fractions of the image. Empty or junk words are dropped. */
-export function toLayer(raw: RawResult, width: number, height: number, rot = 0): OcrLayer {
+export function toLayer(raw: RawResult, width: number, height: number, rot = 0, crop?: CropInsets): OcrLayer {
+  // The rendered canvas covers only the visible crop. Export writes in the full page space.
+  const { l, t: top, r, b } = crop ?? { l: 0, t: 0, r: 0, b: 0 };
+  const x = (px: number) => l + (1 - l - r) * Math.max(0, Math.min(1, px / width));
+  const y = (px: number) => top + (1 - top - b) * Math.max(0, Math.min(1, px / height));
   const words: OcrWord[] = [];
   for (const w of raw.words) {
     const t = w.text.replace(/\s+/g, ' ').trim();
     if (!t || (w.confidence !== undefined && w.confidence < 10)) continue;
     const { x0, y0, x1, y1 } = w.bbox;
     if (!(x1 > x0 && y1 > y0)) continue;
-    const c = (v: number) => Math.min(1, Math.max(0, v));
-    words.push({ t, x0: c(x0 / width), y0: c(y0 / height), x1: c(x1 / width), y1: c(y1 / height) });
+    words.push({ t, x0: x(x0), y0: y(y0), x1: x(x1), y1: y(y1) });
   }
   return { rot, words };
 }
@@ -101,7 +104,7 @@ export async function recognizePages(pages: { page: DocPage; no: number }[], eng
       try {
         const raw = await recognizeOne(engine, c, hooks.signal);
         if (!raw || hooks.signal?.aborted) return { layers, skipped, stopped: true };
-        const layer = toLayer(raw, c.width, c.height, page.rot);
+        const layer = toLayer(raw, c.width, c.height, page.rot, page.crop);
         if (layer.words.length) layers.set(page.id, layer);
       } finally {
         c.width = 0;

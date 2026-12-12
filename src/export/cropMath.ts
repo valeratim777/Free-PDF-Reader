@@ -1,5 +1,5 @@
 // Page-crop geometry shared by the exporter, the page sizes shown on screen and the crop tool.
-import type { CropInsets } from '../model';
+import type { CropInsets, DocPage } from '../model';
 
 export type Box = [number, number, number, number];
 
@@ -63,4 +63,10 @@ export function pageEdges(c: CropInsets, rotation: number): CropInsets {
  */
 export function unturnInsets(c: CropInsets, turn: number): CropInsets {
   return pageEdges(c, turn);
+}
+
+/** Keep the same physical CropBox when rotating an already cropped page. */
+export function rotatePage(page: DocPage, delta: number): DocPage {
+  const rot = quarter(page.rot + delta) as DocPage['rot'];
+  return page.crop ? { ...page, rot, crop: pageEdges(page.crop, -delta) } : { ...page, rot };
 }

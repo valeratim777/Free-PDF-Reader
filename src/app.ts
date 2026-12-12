@@ -69,6 +69,7 @@ import { compressDialog } from './features/compress';
 import { translateDialog, translateSelection } from './features/translate';
 import { scanDocument } from './features/scan';
 import { ocrDialog } from './features/ocrDialog';
+import { rotatePage } from './export/cropMath';
 import { cropDialog } from './features/cropPages';
 import { bookmarkedPages, isBookmarked, toggleBookmark } from './features/bookmarks';
 import { checkForUpdates, isInstalledApp } from './features/update';
@@ -1111,7 +1112,7 @@ export class App {
           action: () => {
             const i = this.viewer.current;
             const p = store.state.pages[i];
-            if (p) store.commit('pages', (s) => (s.pages[i] = { ...p, rot: ((p.rot + 90) % 360) as typeof p.rot }));
+            if (p) store.commit('pages', (s) => (s.pages[i] = rotatePage(p, 90)));
           },
         },
         {
