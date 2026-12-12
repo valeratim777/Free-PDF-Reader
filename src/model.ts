@@ -122,6 +122,33 @@ export interface DocPage {
    * reader selects, copies, searches and hears. Saving still starts from `src`/`index`.
    */
   view?: { src: string; index: number };
+  /** scan-ocr: recognized text, written under the page as invisible text on save. */
+  ocr?: OcrLayer;
+  /** scan-ocr: margins cut off the page (fractions of the visual page, 0..0.9). */
+  crop?: CropInsets;
+}
+
+/** One recognized word; the box is in fractions (0..1) of the visual page, top-left origin. */
+export interface OcrWord {
+  t: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface OcrLayer {
+  /** Turn added by the user (`DocPage.rot`) when the page was recognized; the words follow it. */
+  rot: number;
+  words: OcrWord[];
+}
+
+/** Margins removed from the visual (rotated) page, as fractions of its width / height. */
+export interface CropInsets {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
 }
 
 export type FormValue = string | string[];

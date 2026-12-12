@@ -3,6 +3,7 @@
 import type { PDFPageProxy } from './pdfjs';
 import { store, type Source } from './store';
 import type { DocPage } from './model';
+import { croppedBox, isEmptyCrop } from './export/cropMath';
 
 export interface PageInfo {
   view: [number, number, number, number];
@@ -58,10 +59,13 @@ export function pageProxy(p: Pick<DocPage, 'src' | 'index'>): PDFPageProxy {
   return proxy;
 }
 
-export function pageInfo(p: Pick<DocPage, 'src' | 'index'>): PageInfo {
+export function pageInfo(p: Pick<DocPage, 'src' | 'index'> & { rot?: number; crop?: DocPage['crop'] }): PageInfo {
   const i = infos.get(key(p.src, p.index));
   if (!i) throw new Error(`Page ${p.src}:${p.index} not measured`);
-  return i;
+  if (!p.crop || isEmptyCrop(p.crop)) return i;
+  // scan-ocr: a cropped page is as big as its crop frame.
+  const view = croppedBox(i.view, (i.rotate + (p.rot ?? 0)) % 360, p.crop);
+  return { ...i, view, width: Math.abs(view[2] - view[0]), height: Math.abs(view[3] - view[1]) };
 }
 
 /** The page whose look and text are shown: the translated version when there is one. */
