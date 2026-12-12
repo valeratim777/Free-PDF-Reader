@@ -1,5 +1,7 @@
 // Recently opened files, kept on this device so they reopen with one tap at the
 // page where reading stopped. Nothing leaves the device.
+import { toast } from '../ui/dom';
+import { t } from '../i18n';
 import { store } from '../store';
 import { drawThumb } from '../ui/thumbs';
 
@@ -8,7 +10,14 @@ const MAX_ITEMS = 10;
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_TOTAL = 200 * 1024 * 1024;
 
-export interface RecentFile {
+export type Shelf = 'want' | 'reading' | 'read';
+export interface ReadingDetails {
+  favorite?: boolean;
+  shelf?: Shelf;
+  rating?: number;
+}
+
+export interface RecentFile extends ReadingDetails {
   id: string;
   name: string;
   size: number;
@@ -21,11 +30,16 @@ export interface RecentFile {
   uri?: string;
 }
 
-/** Which entries to drop so that at most `maxItems` stay and their stored copies fit `maxTotal` bytes. */
+// The automatic cache budget applies to history only. Explicitly collected books
+// stay on the device until the reader removes them.
+export function isCollected(file: ReadingDetails): boolean {
+  return !!(file.favorite || file.shelf || file.rating);
+}
+
 export function pruneIds(list: RecentFile[], maxItems = MAX_ITEMS, maxTotal = MAX_TOTAL): string[] {
   const drop: string[] = [];
   let total = 0;
-  for (const [i, r] of [...list].sort((a, b) => b.openedAt - a.openedAt).entries()) {
+  for (const [i, r] of list.filter((r) => !isCollected(r)).sort((a, b) => b.openedAt - a.openedAt).entries()) {
     // Entries without a stored copy (too big; reopened from their address) take no room.
     const stored = r.uri && r.size > MAX_FILE ? 0 : r.size;
     total += stored;
@@ -62,7 +76,10 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTra
 
 /** The entry of the document that is open now (null for new or merged documents). */
 let currentId: string | null = null;
-let pageTimer = 0;
+
+function storageError() {
+  toast(t('libraryStorageError'), 'error');
+}
 
 export async function listRecent(): Promise<RecentFile[]> {
   try {
@@ -81,12 +98,30 @@ export async function recentBytes(id: string): Promise<Uint8Array | null> {
   }
 }
 
+// Update in a single transaction: a pending page change must not undo a star or rating.
+async function updateEntry(id: string, patch: Partial<RecentFile>, bytes?: Uint8Array | null): Promise<void> {
+  await run(bytes !== undefined ? ['meta', 'bytes'] : ['meta'], 'readwrite', (tx) => {
+    const meta = tx.objectStore('meta');
+    const req = meta.get(id);
+    req.onsuccess = () => {
+      if (!req.result) return;
+      meta.put({ ...req.result, ...patch }, id);
+      if (bytes === null) tx.objectStore('bytes').delete(id);
+      else if (bytes) tx.objectStore('bytes').put(bytes, id);
+    };
+  });
+}
+
+export async function updateReading(id: string, details: ReadingDetails): Promise<void> {
+  await updateEntry(id, details);
+}
+
 export async function removeRecent(id: string): Promise<void> {
   if (id === currentId) currentId = null;
   await run(['meta', 'bytes'], 'readwrite', (t) => {
     t.objectStore('meta').delete(id);
     t.objectStore('bytes').delete(id);
-  }).catch(() => {});
+  }).catch(storageError);
 }
 
 export async function clearRecent(): Promise<void> {
@@ -94,7 +129,7 @@ export async function clearRecent(): Promise<void> {
   await run(['meta', 'bytes'], 'readwrite', (t) => {
     t.objectStore('meta').clear();
     t.objectStore('bytes').clear();
-  }).catch(() => {});
+  }).catch(storageError);
 }
 
 async function thumbnail(): Promise<string> {
@@ -113,19 +148,37 @@ async function prune(): Promise<void> {
   for (const id of pruneIds(await listRecent())) await removeRecent(id);
 }
 
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /**
  * Records the document that was just opened from a file and returns the page to
  * continue reading from (0 when it is new to the list).
  */
-export async function rememberOpened(bytes: Uint8Array, name: string, uri?: string): Promise<number> {
+export async function rememberOpened(bytes: Uint8Array, name: string, uri?: string, recentId?: string): Promise<number> {
   currentId = null;
   // Too big for the app's own storage: on Android keep only the address and read the original again later.
   const keepCopy = bytes.length <= MAX_FILE;
-  if (!keepCopy && !uri) return 0;
+  if (!keepCopy && !uri && !recentId) return 0;
   try {
     const list = await listRecent();
-    const known = list.find((r) => r.name === name && r.size === bytes.length);
+    // Two different books with the same filename and size must not share a rating.
+    let known = recentId ? list.find(r => r.id === recentId) : uri ? list.find(r => r.uri === uri) : undefined;
+    if (!known && keepCopy) {
+      for (const candidate of list) {
+        if (candidate.name !== name || candidate.size !== bytes.length || (uri && candidate.uri)) continue;
+        const copy = await recentBytes(candidate.id);
+        if (copy && sameBytes(copy, bytes)) {
+          known = candidate;
+          break;
+        }
+      }
+    }
     const entry: RecentFile = {
+      ...known,
       id: known?.id ?? `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       name,
       size: bytes.length,
@@ -137,20 +190,27 @@ export async function rememberOpened(bytes: Uint8Array, name: string, uri?: stri
     };
     await run(['meta', 'bytes'], 'readwrite', (t) => {
       t.objectStore('meta').put(entry, entry.id);
-      if (!known && keepCopy) t.objectStore('bytes').put(bytes, entry.id);
+      if (keepCopy && (!known || (uri && !recentId) || known.size > MAX_FILE)) t.objectStore('bytes').put(bytes, entry.id);
+      if (!keepCopy && known && uri) t.objectStore('bytes').delete(entry.id);
     });
     currentId = entry.id;
     await prune();
     return entry.page;
   } catch (e) {
     console.warn('recent files', e);
+    storageError();
     return 0;
   }
 }
 
-/** A restored session continues its entry when the file name matches. */
+// The session has no history ID. Never overwrite another book with the same filename.
+export function uniqueEntry(list: RecentFile[], name: string): string | null {
+  const matches = list.filter((r) => r.name === name);
+  return matches.length === 1 ? matches[0].id : null;
+}
+
 export async function resumeEntry(name: string): Promise<void> {
-  currentId = (await listRecent()).find((r) => r.name === name)?.id ?? null;
+  currentId = uniqueEntry(await listRecent(), name);
 }
 
 export function forgetCurrent(): void {
@@ -161,35 +221,32 @@ export function forgetCurrent(): void {
 export async function noteSaved(bytes: Uint8Array, name: string): Promise<void> {
   const id = currentId;
   if (!id) return;
-  if (bytes.length > MAX_FILE) {
-    // The edited copy is too big to keep; the entry would show the old version.
-    await removeRecent(id);
-    return;
-  }
   try {
-    const meta = await run<RecentFile>(['meta'], 'readonly', (t) => t.objectStore('meta').get(id));
-    if (!meta) return;
-    const next: RecentFile = { ...meta, name, size: bytes.length, pages: store.state.pages.length, openedAt: Date.now(), thumb: (await thumbnail()) || meta.thumb };
-    await run(['meta', 'bytes'], 'readwrite', (t) => {
-      t.objectStore('meta').put(next, id);
-      t.objectStore('bytes').put(bytes, id);
-    });
+    const pages = store.state.pages.length;
+    const uri = store.nativeDoc?.uri;
+    const large = bytes.length > MAX_FILE;
+    if (large && !uri) {
+      // Keep explicitly collected copies even if edits took them over the history limit.
+      const current = (await listRecent()).find(r => r.id === id);
+      if (!current || !isCollected(current)) {
+        await removeRecent(id);
+        return;
+      }
+    }
+    const thumb = await thumbnail();
+    await updateEntry(id, {
+      name, size: bytes.length, pages, openedAt: Date.now(), ...(uri ? { uri } : {}),
+      ...(thumb ? { thumb } : {}),
+    }, large && uri ? null : bytes);
+    await prune();
   } catch (e) {
     console.warn('recent files', e);
+    storageError();
   }
 }
 
-/** Remembers the reading position (debounced). */
+// The viewer emits pagechange only on a new page or an explicit jump. Start
+// the transaction immediately so a quick close or file switch can't cancel it.
 export function notePage(page: number): void {
-  const id = currentId;
-  if (!id) return;
-  clearTimeout(pageTimer);
-  pageTimer = window.setTimeout(async () => {
-    try {
-      const meta = await run<RecentFile>(['meta'], 'readonly', (t) => t.objectStore('meta').get(id));
-      if (meta && meta.page !== page) await run(['meta'], 'readwrite', (t) => t.objectStore('meta').put({ ...meta, page }, id));
-    } catch {
-      /* ignore */
-    }
-  }, 800);
+  if (currentId) void updateEntry(currentId, { page }).catch(storageError);
 }

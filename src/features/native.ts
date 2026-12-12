@@ -2,6 +2,7 @@
 // desktop app (Electron). In a normal browser none of this runs.
 
 import { guessMime, makeDrain, type Batch, type Delivery, type NativeFile, type OpenedDoc } from './incoming';
+import type { Folder, FolderFile } from './library';
 import { logError } from './errorlog';
 
 export type { NativeFile };
@@ -85,6 +86,10 @@ async function toBase64(blob: Blob): Promise<string> {
 // ---------------- the app's own Android plugin (android/.../FilesPlugin.java) ----------------
 
 interface FilesPlugin {
+  pickFolder(): Promise<{ folder?: Folder }>;
+  listFolders(): Promise<{ folders: Folder[] }>;
+  folderContents(o: { id: string }): Promise<{ files: FolderFile[] }>;
+  forgetFolder(o: { id: string }): Promise<void>;
   takePending(): Promise<{ batches: Batch[] }>;
   pickPdf(): Promise<{ file?: NativeFile; cancelled?: boolean }>;
   openUri(o: { uri: string }): Promise<{ file: NativeFile }>;
@@ -101,6 +106,13 @@ function files(): Promise<FilesPlugin> {
   filesPlugin ??= import('@capacitor/core').then(({ registerPlugin }) => registerPlugin<FilesPlugin>('Files'));
   return filesPlugin;
 }
+
+export const nativeFolders = {
+  async pick() { return (await (await files()).pickFolder()).folder ?? null; },
+  async list() { return (await (await files()).listFolders()).folders; },
+  async contents(id: string) { return (await (await files()).folderContents({ id })).files; },
+  async forget(id: string) { return (await files()).forgetFolder({ id }); },
+};
 
 /** Writes a blob into the app's cache and returns its file:// address. */
 async function toCache(blob: Blob, name: string): Promise<string> {

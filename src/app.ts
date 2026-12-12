@@ -29,8 +29,6 @@ import {
   X,
   FolderOpen,
   FileStack,
-  FileText as FileIcon,
-  Trash2,
   Bookmark,
   BookOpen,
   Eye,
@@ -55,7 +53,7 @@ import { isNativeApp, keepScreenOn, listenForSystemFiles, nativePickPdf, nativeR
 import { hookGlobalErrors, logError } from './features/errorlog';
 import { openErrorKey } from './features/incoming';
 import { installBackButton, syncBackButton } from './features/back';
-import { busy, closeMenu, confirmDialog, dialog, dismissTopDialog, downloadBlob, h, icon, keyName, openMenu, pickFiles, promptDialog, toast, type MenuItem } from './ui/dom';
+import { busy, closeMenu, dialog, dismissTopDialog, downloadBlob, h, icon, keyName, openMenu, pickFiles, promptDialog, toast, type MenuItem } from './ui/dom';
 import { closeOrganizer, openOrganizer } from './ui/organizer';
 import { addSource, blankPdfBytes, fileBytes, imagesToPdfBytes, insertBytes, NotPdfError, openBytes, pagesOf, registerAsset } from './features/documents';
 import { canShareFiles, download, exportPdf, save, share, suggestedName } from './features/save';
@@ -63,7 +61,9 @@ import { exportImagesDialog, exportText, printDocument, readAloud } from './feat
 import { aboutDialog, authorDialog, numberingDialog, propertiesDialog, protectDialog, watermarkDialog } from './features/docTools';
 import { addImageAt, insertImage, signatureFlow, stampFlow } from './features/insert';
 import { clearSession, flushSession, loadSession, markRestored, peekSession, scheduleSessionSave, startSession } from './features/session';
-import { clearRecent, forgetCurrent, listRecent, notePage, recentBytes, rememberOpened, removeRecent, resumeEntry, type RecentFile } from './features/recent';
+import { libraryPanel } from './ui/libraryPanel';
+import { supportsFolders } from './features/library';
+import { forgetCurrent, isCollected, listRecent, notePage, recentBytes, rememberOpened, removeRecent, resumeEntry, type RecentFile } from './features/recent';
 import { takeSnapshot } from './features/snapshot';
 import { compressDialog } from './features/compress';
 import { translateDialog, translateSelection } from './features/translate';
@@ -584,6 +584,8 @@ export class App {
   }
 
   private afterOpen(): void {
+    // scrollToPage(0) below fires a pagechange before the new entry is attached.
+    forgetCurrent();
     this.sidebar.resetOutline();
     this.tools.setTool('select');
     this.viewer.current = 0;
@@ -755,14 +757,14 @@ export class App {
         } catch (e) {
           logError('recent', e);
           const code = (e as { code?: string })?.code;
-          await removeRecent(r.id);
+          if (!isCollected(r)) await removeRecent(r.id);
           toast(t(code === 'denied' ? 'openDenied' : 'openMissing', { msg: String((e as Error)?.message ?? e) }), 'error', 6000);
           void this.renderWelcome();
           return;
         }
       }
       if (!bytes) {
-        await removeRecent(r.id);
+        if (!isCollected(r)) await removeRecent(r.id);
         toast(t('recentMissing'), 'error');
         void this.renderWelcome();
         return;
@@ -771,7 +773,7 @@ export class App {
         store.nativeDoc = doc;
         this.afterOpen();
         await startSession();
-        this.resumeAt(await rememberOpened(bytes, r.name, r.uri));
+        this.resumeAt(await rememberOpened(bytes, r.name, r.uri, r.id));
       }
     } catch (e) {
       this.reportOpenError(e);
@@ -780,68 +782,33 @@ export class App {
     }
   }
 
-  /** Rows for the recent files list (start screen and the menu dialog). */
-  private recentList(list: RecentFile[], onPick: (r: RecentFile) => void, onChange: () => void): HTMLElement {
-    const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(getLang(), { day: 'numeric', month: 'short' });
-    return h(
-      'div.recent-list',
-      {},
-      ...list.map((r) =>
-        h(
-          'div.recent-item',
-          {},
-          h(
-            'button.recent-open',
-            { type: 'button', title: r.name, onclick: () => onPick(r) },
-            r.thumb ? h('img.recent-thumb', { src: r.thumb, alt: '' }) : h('span.recent-thumb', {}, icon(FileIcon, 22)),
-            h(
-              'span.recent-text',
-              {},
-              h('span.recent-name', {}, r.name),
-              h('span.recent-meta', {}, `${t('page')} ${Math.min(r.page + 1, r.pages)} ${t('pageOf')} ${r.pages} · ${fmtDate(r.openedAt)}`),
-            ),
-          ),
-          h(
-            'button.icon-btn.recent-remove',
-            {
-              type: 'button',
-              title: t('recentRemove'),
-              'aria-label': t('recentRemove'),
-              onclick: async () => {
-                await removeRecent(r.id);
-                onChange();
-              },
-            },
-            icon(X, 16),
-          ),
-        ),
-      ),
-    );
+  private recentList(list: RecentFile[], close?: () => void): HTMLElement {
+    return libraryPanel(list, (r) => {
+      close?.();
+      void this.openRecent(r);
+    }, async ({ file, handle, doc }) => {
+      close?.();
+      if (await this.confirmDiscard()) await this.openFile(file, handle, doc);
+    }, () => {
+      close?.();
+      void this.renderWelcome();
+    });
   }
 
   private async recentDialog(): Promise<void> {
     const list = await listRecent();
-    if (!list.length) {
+    if (!list.length && !supportsFolders()) {
       toast(t('recentEmpty'));
       return;
     }
-    let close: (() => void) | null = null;
-    const body = h('div');
-    const fill = async () => {
-      const l = await listRecent();
-      body.replaceChildren(l.length ? this.recentList(l, pick, () => void fill()) : h('p', {}, t('recentEmpty')));
-    };
-    const pick = (r: RecentFile) => {
-      close?.();
-      void this.openRecent(r);
-    };
-    await fill();
+    let close: () => void;
     await dialog<boolean>({
       title: t('recentFiles'),
-      body,
+      body: this.recentList(list, () => close()),
       onOpen: (box) => (close = () => box.querySelector<HTMLButtonElement>('.modal-header .icon-btn')?.click()),
       actions: [{ label: t('close'), value: true }],
     });
+    if (!store.isOpen) await this.renderWelcome();
   }
 
   /**
@@ -1281,10 +1248,10 @@ export class App {
     this.welcome.replaceChildren(
       h(
         'div.welcome-card',
-        {},
-        logo('hero-logo'),
-        h('h1', {}, t('welcomeTitle')),
-        h('p', {}, t('welcomeSub')),
+        { class: recent.length ? 'with-library' : '' },
+        !recent.length && logo('hero-logo'),
+        !recent.length && h('h1', {}, t('welcomeTitle')),
+        !recent.length && h('p', {}, t('welcomeSub')),
         h('div.drop-zone', {}, h('p', { style: 'margin:0 0 12px' }, t('dropHint')), openBtn),
         h(
           'div.quick-actions',
@@ -1295,31 +1262,7 @@ export class App {
           quick(Combine, t('mergePdfs'), () => void this.mergePdfs()),
         ),
         session ? h('button.btn.restore-btn', { type: 'button', onclick: () => void this.restore() }, t('restoreSession', { name: session.fileName })) : null,
-        recent.length
-          ? h(
-              'section.recent',
-              {},
-              h(
-                'div.recent-head',
-                {},
-                h('h2', {}, t('recentFiles')),
-                h(
-                  'button.link-btn',
-                  {
-                    type: 'button',
-                    onclick: async () => {
-                      if (!(await confirmDialog(t('recentClearAsk'), t('recentClear'), true))) return;
-                      await clearRecent();
-                      void this.renderWelcome();
-                    },
-                  },
-                  icon(Trash2, 14),
-                  t('recentClear'),
-                ),
-              ),
-              this.recentList(recent, (r) => void this.openRecent(r), () => void this.renderWelcome()),
-            )
-          : null,
+        recent.length || supportsFolders() ? this.recentList(recent) : null,
         h('button.link-btn', { type: 'button', onclick: () => void helpDialog() }, icon(CircleHelp, 16), t('helpTitle')),
         this.installPrompt ? h('button.btn.restore-btn', { type: 'button', onclick: () => void this.install() }, icon(MonitorDown), t('installApp')) : null,
       ),

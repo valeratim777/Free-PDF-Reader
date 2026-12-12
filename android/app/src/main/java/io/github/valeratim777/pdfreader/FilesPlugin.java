@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.UriPermission;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -16,6 +17,8 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.provider.OpenableColumns;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
 import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
@@ -227,6 +230,125 @@ public class FilesPlugin extends Plugin {
                 ret.put("file", f);
                 call.resolve(ret);
             } catch (Throwable e) {
+                call.reject(describe(e), codeOf(e));
+            }
+        }).start();
+    }
+
+    // Folder shortcuts are the system's persisted tree grants. A grant applies to
+    // this tree only. There is no separate list of paths to get out of sync.
+    @PluginMethod
+    public void pickFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            startActivityForResult(call, intent, "folderResult");
+        } catch (Exception e) {
+            call.reject(describe(e), codeOf(e));
+        }
+    }
+
+    private JSObject folderInfo(Uri tree) {
+        String id = DocumentsContract.getTreeDocumentId(tree);
+        Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        JSObject folder = new JSObject();
+        folder.put("id", tree.toString());
+        folder.put("name", displayName(root, id));
+        return folder;
+    }
+
+    @ActivityCallback
+    private void folderResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
+            call.resolve(new JSObject());
+            return;
+        }
+        Uri tree = data.getData();
+        int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        new Thread(() -> {
+            try {
+                getContext().getContentResolver().takePersistableUriPermission(tree, flags);
+                JSObject ret = new JSObject();
+                ret.put("folder", folderInfo(tree));
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(describe(e), codeOf(e));
+            }
+        }).start();
+    }
+
+    private boolean isFolder(UriPermission grant) {
+        Uri u = grant.getUri();
+        return grant.isReadPermission() && DocumentsContract.isTreeUri(u) && u.getPathSegments().size() == 2;
+    }
+
+    @PluginMethod
+    public void listFolders(PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSArray list = new JSArray();
+                for (UriPermission grant : getContext().getContentResolver().getPersistedUriPermissions()) {
+                    if (isFolder(grant)) list.put(folderInfo(grant.getUri()));
+                }
+                JSObject ret = new JSObject();
+                ret.put("folders", list);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(describe(e), codeOf(e));
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void forgetFolder(PluginCall call) {
+        try {
+            ContentResolver resolver = getContext().getContentResolver();
+            for (UriPermission grant : resolver.getPersistedUriPermissions()) {
+                if (isFolder(grant) && grant.getUri().toString().equals(call.getString("id"))) {
+                    int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                        (grant.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
+                    resolver.releasePersistableUriPermission(grant.getUri(), flags);
+                    break;
+                }
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(describe(e), codeOf(e));
+        }
+    }
+
+    @PluginMethod
+    public void folderContents(PluginCall call) {
+        String id = call.getString("id");
+        new Thread(() -> {
+            try {
+                Uri tree = Uri.parse(id);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+                String[] columns = { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
+                    Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED };
+                JSArray list = new JSArray();
+                try (Cursor c = getContext().getContentResolver().query(children, columns, null, null, null)) {
+                    if (c == null) throw new IOException("Folder unavailable");
+                    while (c.moveToNext()) {
+                        String name = c.getString(1);
+                        String type = c.getString(2);
+                        if (name == null || Document.MIME_TYPE_DIR.equals(type)) continue;
+                        if (!"application/pdf".equals(type) && !name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) continue;
+                        JSObject item = new JSObject();
+                        item.put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)).toString());
+                        item.put("name", name);
+                        item.put("size", c.isNull(3) ? 0 : c.getLong(3));
+                        item.put("date", c.isNull(4) ? 0 : c.getLong(4));
+                        list.put(item);
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("files", list);
+                call.resolve(ret);
+            } catch (Exception e) {
                 call.reject(describe(e), codeOf(e));
             }
         }).start();
