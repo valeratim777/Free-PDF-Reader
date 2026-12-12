@@ -10,3 +10,4 @@ public/ocr/
 release/
 android/app/build/
 android/.gradle/
+android/.kotlin/

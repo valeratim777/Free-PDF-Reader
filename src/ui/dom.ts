@@ -1,4 +1,5 @@
-import { createElement, type IconNode } from 'lucide';
+import { matchCommands, type Command } from './commandSearch';
+import { createElement, Search, type IconNode } from 'lucide';
 import { t } from '../i18n';
 import { isNativeApp, nativeSave } from '../features/native';
 
@@ -236,8 +237,7 @@ export function select(options: [string, string][], value: string): HTMLSelectEl
 
 // ---- popup menus ----
 
-export interface MenuItem {
-  label: string;
+export interface MenuItem extends Command {
   icon?: IconNode;
   action: () => void;
   checked?: boolean;
@@ -245,8 +245,6 @@ export interface MenuItem {
   separatorBefore?: boolean;
   /** Starts a titled section. */
   section?: string;
-  /** Right-aligned secondary text, e.g. a keyboard shortcut. */
-  hint?: string;
   /** Stable name, used to pick the items the short phone menu keeps on top. */
   id?: string;
   /** Turns the item into an expandable group (tap to show/hide the items inside). */
@@ -296,7 +294,7 @@ export function menuPosition(
   return { left, top };
 }
 
-export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
+export function openMenu(anchor: HTMLElement, items: MenuItem[], search?: 'optional' | 'focus'): void {
   closeMenu();
   // Hints must not lie over the menu items.
   dismissToasts('menu');
@@ -339,42 +337,67 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
     });
     parent.append(b);
   };
-  items.forEach((it, i) => {
-    if (it.section) {
-      if (i > 0) menu.append(h('div.menu-sep'));
-      menu.append(h('div.menu-section', { role: 'presentation' }, it.section));
-    } else if (it.separatorBefore) menu.append(h('div.menu-sep'));
-    addItem(menu, it, false);
-  });
+  const filter = search ? h('input', {
+    type: 'search', placeholder: t('findCommand'), 'aria-label': t('findCommand'), autocomplete: 'off', enterKeyHint: 'search',
+  }) : null;
+  const header = filter ? h('label.command-filter', {}, icon(Search, 16), filter) : null;
+  const render = () => {
+    while (menu.lastChild && menu.lastChild !== header) menu.lastChild.remove();
+    if (header && !header.parentElement) menu.append(header);
+    const query = filter?.value.trim();
+    const entries = query ? matchCommands(items, query) : items;
+    entries.forEach((it, i) => {
+      if (!query && it.section) {
+        if (i > 0) menu.append(h('div.menu-sep'));
+        menu.append(h('div.menu-section', { role: 'presentation' }, it.section));
+      } else if (!query && it.separatorBefore) menu.append(h('div.menu-sep'));
+      addItem(menu, it, false);
+    });
+    if (!entries.length) menu.append(h('div.command-empty', { role: 'status' }, t('noResults')));
+    menu.scrollTop = 0;
+  };
+  if (filter) {
+    menu.classList.add('command-menu');
+    filter.addEventListener('input', render);
+  }
+  render();
   document.body.append(menu);
   place();
   const onDown = (e: Event) => {
     if (!menu.contains(e.target as Node)) cleanup();
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && filter && e.target === filter && filter.value.trim()) {
+      e.preventDefault();
+      e.stopPropagation();
+      menu.querySelector<HTMLButtonElement>('.menu-item:not(:disabled)')?.click();
+    } else if (e.key === 'Escape') {
       e.stopPropagation();
       cleanup();
       anchor.focus();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const list = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')).filter((el) => el.offsetParent !== null);
-      const i = list.indexOf(document.activeElement as HTMLButtonElement);
+      e.stopPropagation();
+      const list: HTMLElement[] = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')).filter((el) => el.offsetParent !== null);
+      if (filter) list.unshift(filter);
+      const i = list.indexOf(document.activeElement as HTMLElement);
       list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
     }
   };
   const cleanup = () => {
     menu.remove();
     if (menuCleanup === cleanup) menuCleanup = null;
+    window.removeEventListener('resize', place);
     document.removeEventListener('pointerdown', onDown, true);
     document.removeEventListener('keydown', onKey, true);
   };
   menuCleanup = cleanup;
-  setTimeout(() => {
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('keydown', onKey, true);
-  });
-  menu.querySelector<HTMLElement>('.menu-item')?.focus();
+  window.addEventListener('resize', place);
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('keydown', onKey, true);
+  if (filter && search === 'focus') filter.focus();
+  else menu.querySelector<HTMLElement>('.menu-item')?.focus({ preventScroll: true });
 }
 
 export function downloadBlob(blob: Blob, name: string): void {

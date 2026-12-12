@@ -160,6 +160,8 @@ export class TopBar {
     this.undoBtn = iconButton(Undo2, `${t('undo')} (${MOD}Z)`, () => store.undo(), 'doc-only desktop-only');
     this.redoBtn = iconButton(Redo2, `${t('redo')} (${MOD}Y)`, () => store.redo(), 'doc-only desktop-only');
     const more = iconButton(EllipsisVertical, t('more'), () => actions.more(more));
+    more.id = 'moreActions';
+    more.title = `${t('more')} (${MOD}K)`;
     more.setAttribute('aria-haspopup', 'menu');
     this.saveBtn = h(
       'button.btn.btn-primary.save-btn.doc-only',

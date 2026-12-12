@@ -242,7 +242,10 @@ export class App {
       const mod = e.ctrlKey || e.metaKey;
       // Works with any keyboard layout (Ctrl+S is Ctrl+"ы" on a Russian one).
       const k = keyName(e);
-      if (mod && k === 'o') {
+      if (mod && k === 'k' && !e.altKey) {
+        e.preventDefault();
+        this.moreMenu(document.getElementById('moreActions')!, 'focus');
+      } else if (mod && k === 'o') {
         e.preventDefault();
         void this.openDialog();
       } else if (mod && k === 's') {
@@ -1073,7 +1076,7 @@ export class App {
 
   // ---------------- menus ----------------
 
-  private moreMenu(anchor: HTMLElement): void {
+  private moreMenu(anchor: HTMLElement, search: 'optional' | 'focus' = 'optional'): void {
     const open = store.isOpen;
     const native = isNativeApp();
     const hasPicker = 'showSaveFilePicker' in window || native;
@@ -1095,13 +1098,13 @@ export class App {
       { label: t('scanDoc'), icon: ScanLine, action: () => void this.scan() },
       { label: t('createBlank'), icon: FilePlus, action: () => void this.newBlank() },
       { label: t('imagesToPdf'), icon: Images, action: () => void this.imagesToPdf() },
-      { label: t('mergePdfs'), icon: Combine, action: () => void this.mergePdfs() },
+      { label: t('mergePdfs'), keywords: 'соединить объединение combine', icon: Combine, action: () => void this.mergePdfs() },
     );
     if (open) {
       items.push(
         { label: t('closeDoc'), icon: X, action: () => void this.closeDocument() },
         { section: t('secDocument'), label: t('translate'), icon: Languages, action: () => void translateDialog(this.viewer.current) },
-        { label: t('organize'), icon: LayoutGrid, action: () => this.organize() },
+        { label: t('organize'), keywords: 'удалить разделить поворот split rotate delete', icon: LayoutGrid, action: () => this.organize() },
         {
           label: t('rotatePage'),
           icon: RotateCw,
@@ -1120,15 +1123,15 @@ export class App {
         ...(bookmarkedPages().length ? [{ label: t('myBookmarks'), icon: Bookmark, action: () => this.sidebar.showBookmarks() }] : []),
         { label: t('insertFile'), icon: FileStack, action: () => void this.insertFromFile() },
         { label: t('properties'), icon: Info, action: () => void propertiesDialog(this.viewer.current) },
-        { label: t('protect'), icon: Lock, action: () => void protectDialog(), checked: !!store.protection },
+        { label: t('protect'), keywords: 'защита пароль шифрование encrypt password', icon: Lock, action: () => void protectDialog(), checked: !!store.protection },
         { label: t('watermark'), icon: Droplet, action: () => void watermarkDialog(), checked: !!store.state.watermark },
         { label: t('pageNumbers'), icon: Hash, action: () => void numberingDialog(), checked: !!store.state.numbering },
-        { label: t('compressTitle'), icon: Shrink, action: () => void compressDialog() },
+        { label: t('compressTitle'), keywords: 'сжать уменьшить размер shrink reduce', icon: Shrink, action: () => void compressDialog() },
         { label: t('downloadFlattened'), icon: FileText, action: () => void this.saveFlattened() },
         { label: t('exportImages'), icon: FileImage, action: () => void exportImagesDialog(this.viewer.current) },
         { label: t('exportText'), icon: FileText, action: () => void exportText() },
-        { label: t('ocrMenu'), icon: ScanText, action: () => void ocrDialog(this.viewer.current) },
-        { label: t('cropMenu'), icon: Crop, action: () => void cropDialog(this.viewer.current) },
+        { label: t('ocrMenu'), keywords: 'OCR скан', icon: ScanText, action: () => void ocrDialog(this.viewer.current) },
+        { label: t('cropMenu'), keywords: 'обрезка поля margins', icon: Crop, action: () => void cropDialog(this.viewer.current) },
         { section: t('secView'), label: t('pagedMode'), icon: BookOpen, action: () => this.togglePaged(), checked: this.viewer.paged },
         { label: t('fullScreenRead'), icon: Maximize2, action: () => this.setImmersive(true) },
         { id: 'night', label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
@@ -1168,10 +1171,10 @@ export class App {
         [t('secHelp'), CircleHelp],
       ]);
       // Short menu on phones: at most PHONE_MENU_MAX entries, the rest inside the four sections.
-      openMenu(anchor, phoneMenuLayout(items, ['open', 'saveAs', 'share', 'night'], (title, children) => ({ label: title, icon: secIcon.get(title), children, action: () => {} })));
+      openMenu(anchor, phoneMenuLayout(items, ['open', 'saveAs', 'share', 'night'], (title, children) => ({ label: title, icon: secIcon.get(title), children, action: () => {} })), search);
       return;
     }
-    openMenu(anchor, items);
+    openMenu(anchor, items, search);
   }
 
   private async insertFromFile(): Promise<void> {

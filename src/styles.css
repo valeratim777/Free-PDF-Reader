@@ -1106,6 +1106,51 @@ textarea.input {
   padding: 6px;
 }
 
+.command-menu {
+  width: min(332px, calc(100vw - 16px - var(--safe-left) - var(--safe-right)));
+  min-width: 0;
+  scroll-padding-top: 54px;
+}
+
+.command-menu .menu-item {
+  min-height: 42px;
+}
+
+.command-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  padding: 0 10px;
+  margin-bottom: 4px;
+}
+
+.command-filter:focus-within {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.command-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  outline: none;
+}
+
+.command-empty {
+  padding: 16px 10px;
+  color: var(--muted);
+}
+
 .menu-item {
   display: flex;
   align-items: center;
