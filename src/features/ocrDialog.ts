@@ -2,7 +2,7 @@
 // recognizing itself is in ocr.ts (kept free of the interface so it can be tested).
 import type { DocPage } from '../model';
 import { store } from '../store';
-import { busy, dialog, dismissTopDialog, h, toast } from '../ui/dom';
+import { busy, dialog, h, toast } from '../ui/dom';
 import { t } from '../i18n';
 import { pdfPage, shownPage, totalRotation } from '../pages';
 import { buildViews, isTranslated } from './cropPages';
@@ -134,17 +134,15 @@ async function runOcr(list: { page: DocPage; no: number }[], langs: OcrLang[]): 
   const bar = h('div.ocr-bar', {}, h('div.ocr-fill'));
   const fill = bar.firstElementChild as HTMLElement;
   const label = h('p.ocr-status', { role: 'status', 'aria-live': 'polite' }, t('ocrLoading'));
+  let finish!: () => void;
   const stopped = dialog<boolean>({
+    onOpen: (_, close) => { finish = () => close(false); },
     title: t('ocrTitle'),
     body: h('div.ocr-body', {}, label, bar),
     dismissValue: true,
     actions: [{ label: t('ocrStop'), value: true, danger: true }],
   }).then((v) => {
-    if (v) {
-      ctl.abort();
-      // Cut off the page being recognized right now; pages already done are kept.
-      void engine?.terminate().catch(() => {});
-    }
+    if (v) ctl.abort();
   });
   let report: OcrReport | null = null;
   try {
@@ -159,16 +157,16 @@ async function runOcr(list: { page: DocPage; no: number }[], langs: OcrLang[]): 
       },
     });
   } catch (e) {
-    dismissTopDialog();
+    if (ctl.signal.aborted) return;
     toast(t('ocrFailed', { msg: String((e as Error).message ?? e) }), 'error', 8000);
     return;
   } finally {
+    finish();
     await engine?.terminate().catch(() => {});
   }
-  dismissTopDialog();
   await stopped;
   if (!report || !report.layers.size) {
-    toast(report?.skipped ? t('ocrAllHaveText') : report?.stopped ? t('ocrStopped', { n: 0 }) : t('ocrNoText'), 'info', 5000);
+    toast(report?.stopped ? t('ocrStopped', { n: 0 }) : report?.skipped === list.length ? t('ocrAllHaveText') : t('ocrNoText'), 'info', 5000);
     return;
   }
   busy(true, t('ocrSaving'));

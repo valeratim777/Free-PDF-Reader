@@ -1,6 +1,6 @@
 // phone-ui check: positions of the bottom actions, short menu, selection bar (all 6 buttons), sheet of screenshots.
 // Usage: node scripts/qa/feat-phone-ui.mjs [outDir]   (writes <outDir>/sheet.png and prints the numbers)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { DESKTOP, PHONE, freshLoad, launch, openFixture, withServer, writeFixture } from './lib.mjs';
 
 const dir = process.argv[2] || 'docs/reports/feat-phone-ui';
@@ -35,7 +35,7 @@ await withServer(async () => {
       await page.screenshot({ path: f });
       shots.push({ f, label: `${prof.name}: ${label}`, wide: tag === 'd' });
     };
-    page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+    page.on('pageerror', (e) => check(false, e.message));
     await freshLoad(page);
     await openFixture(page, path);
     await page.waitForTimeout(1500);
@@ -84,7 +84,7 @@ await withServer(async () => {
         ['Заметка', async () => (await page.locator('.note-editor').count()) === 1],
         ['Подчеркнуть', async () => (await page.locator('#propsbar.show').count()) === 1],
       ]) {
-        await page.evaluate(() => document.querySelector('.modal-backdrop')?.remove());
+        if (await page.locator('.modal-backdrop').count()) await page.keyboard.press('Escape');
         await selectText(page, 'quick brown');
         await page.waitForSelector('.sel-bar', { timeout: 3000 });
         if (btnText === 'Выделить') {
@@ -102,7 +102,6 @@ await withServer(async () => {
             check(r.left >= 0 && r.right <= r.w && r.top >= 0 && r.bottom <= r.h && r.ok, `390: «${r.text}» целиком (${Math.round(r.left)}..${Math.round(r.right)} из ${r.w}) и не перекрыта`);
           }
         }
-        const before = await page.evaluate(() => JSON.stringify(window.__annCount ?? 0));
         await page.locator('.sel-bar button', { hasText: btnText }).click();
         await page.waitForTimeout(500);
         if (btnText === 'Перевести') await snap('translate', 'перевод выделенного');
@@ -116,10 +115,8 @@ await withServer(async () => {
   const html = `<body style="margin:0;background:#fff;font:12px sans-serif;width:1400px"><div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px">${shots
     .map((s) => `<figure style="margin:0;width:${s.wide ? 330 : 160}px"><img style="width:100%;border:1px solid #ccc" src="data:image/png;base64,${b64(s.f)}"><figcaption>${s.label}</figcaption></figure>`)
     .join('')}</div></body>`;
-  const tmp = `${dir}/shots/sheet.html`;
-  writeFileSync(tmp, html);
   const { browser, page } = await launch({ viewport: { width: 1400, height: 600 }, deviceScaleFactor: 1 });
-  await page.goto(`file://${process.cwd()}/${tmp}`);
+  await page.setContent(html);
   await page.screenshot({ path: `${dir}/sheet.png`, fullPage: true });
   await browser.close();
 });

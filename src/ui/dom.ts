@@ -1,5 +1,6 @@
 import { createElement, type IconNode } from 'lucide';
 import { t } from '../i18n';
+import { isNativeApp, nativeSave } from '../features/native';
 
 type Child = Node | string | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | EventListener | undefined | null>;
@@ -118,7 +119,7 @@ export interface DialogOptions<T> {
   wide?: boolean;
   /** Value resolved when the dialog is dismissed (Escape, backdrop, close button). */
   dismissValue?: T;
-  onOpen?: (dlg: HTMLElement) => void;
+  onOpen?: (dlg: HTMLElement, finish: (value: T) => void) => void;
 }
 
 const stack: HTMLElement[] = [];
@@ -190,7 +191,7 @@ export function dialog<T>(opts: DialogOptions<T>): Promise<T | undefined> {
     document.body.append(backdrop);
     stack.push(backdrop);
     closers.set(backdrop, close);
-    opts.onOpen?.(box);
+    opts.onOpen?.(box, finish);
     const first = box.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select');
     (first ?? box.querySelector<HTMLElement>('.btn-primary'))?.focus();
   });
@@ -378,9 +379,8 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
 
 export function downloadBlob(blob: Blob, name: string): void {
   // Inside the Android app there is no download manager: write to Documents instead.
-  if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) {
-    void import('../features/native')
-      .then((m) => m.nativeSave(blob, name))
+  if (isNativeApp()) {
+    void nativeSave(blob, name)
       .then((path) => path && toast(t('savedTo', { path }), 'success', 5000))
       .catch((e) => toast(String((e as Error)?.message ?? e), 'error'));
     return;

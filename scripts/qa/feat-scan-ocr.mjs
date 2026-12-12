@@ -2,6 +2,7 @@
 // recognized document, scanner edge editor, crop dialog; screenshots at 390 and 1280 px.
 //
 //   node scripts/qa/feat-scan-ocr.mjs [docs/reports/feat-scan-ocr]
+import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -49,6 +50,7 @@ async function scanFixture(page) {
 
 /** A photo: dark table, slightly turned light sheet with text. */
 async function photo(page) {
+  assert.equal(ext.length, 0);
   const b64 = await page.evaluate(() => {
     const c = document.createElement('canvas');
     c.width = 900;
@@ -74,6 +76,7 @@ async function photo(page) {
 
 async function clickMenu(page, label) {
   await page.locator('#topbar button[aria-label="Ещё"]').first().click();
+  await page.evaluate(() => document.querySelectorAll('.menu [aria-expanded="false"]').forEach((b) => b.click()));
   await page.locator('.menu .menu-item', { hasText: label }).first().click();
 }
 
@@ -95,6 +98,7 @@ await withServer(async () => {
     await openFixture(page, scan);
     const before = requests.filter((r) => r.tag === tag && /\/ocr\//.test(r.url)).length;
     log(`[${tag}] OCR files requested before pressing the button: ${before}`);
+    assert.equal(before, 0);
     await clickMenu(page, 'Распознать текст');
     await page.locator('.modal').waitFor();
     // all three languages
@@ -115,16 +119,18 @@ await withServer(async () => {
     const got = new Set(words.map(norm));
     const hit = WORDS.filter((w) => got.has(norm(w))).length;
     log(`[${tag}] OCR: ${hit}/${WORDS.length} words = ${((hit / WORDS.length) * 100).toFixed(1)} %, ${ms} ms, ${words.length} words found`);
+    assert.ok(hit >= WORDS.length * 0.9);
     if (tag === 'p') results.ocr = `${hit}/${WORDS.length}`;
     if (tag === 'p') results.time = ms;
     // search in the recognized document
-    await page.locator('#topbar button[title^="Поиск"], #topbar button[aria-label^="Поиск"]').first().click();
+    await page.locator('button[aria-label^="Поиск"]:visible').first().click();
     const q = page.locator('input[type=search]').first();
     await q.fill('estación');
     await q.press('Enter');
     await page.waitForTimeout(1200);
     const count = await page.locator('.search-count').first().innerText().catch(() => '');
     log(`[${tag}] search "estación": ${count}`);
+    assert.match(count, /1\s*\/\s*1/);
     await snap('ocr-search', `поиск «estación» в распознанном документе (${count})`);
     // saved file carries the text (invisible, mode 3)
     const saved = await page.evaluate(async () => {
@@ -138,11 +144,13 @@ await withServer(async () => {
       return tc.items.map((i) => i.str).join(' ').length;
     });
     log(`[${tag}] saved PDF text length: ${saved}`);
+    assert.ok(saved > 0);
     // undo returns the file without the layer
     await page.evaluate(async () => (await import('/src/store.ts')).store.undo());
     await page.waitForTimeout(500);
     const hasOcr = await page.evaluate(async () => !!(await import('/src/store.ts')).store.state.pages[0].ocr);
     log(`[${tag}] after Ctrl+Z layer present: ${hasOcr}`);
+    assert.equal(hasOcr, false);
     // crop
     await clickMenu(page, 'Обрезать страницы');
     await page.locator('.crop-stage').waitFor();
@@ -171,12 +179,12 @@ await withServer(async () => {
     await page.evaluate(async () => (await import('/src/store.ts')).store.undo());
     const cropUndone = await page.evaluate(async () => !(await import('/src/store.ts')).store.state.pages[0].crop);
     log(`[${tag}] after undo crop removed: ${cropUndone}`);
+    assert.ok(cropOk[0] > 0 && cropUndone);
     // scanner: edges
     await freshLoad(page);
     const ph = await photo(page);
-    await page.locator('#topbar button[aria-label="Ещё"]').first().click();
     const chooser = page.waitForEvent('filechooser', { timeout: 8000 });
-    await page.locator('.menu .menu-item', { hasText: 'Сканировать' }).first().click();
+    await clickMenu(page, 'Сканировать');
     await (await chooser).setFiles(ph);
     await page.locator('.scan-item').waitFor({ timeout: 15000 });
     await snap('scan', 'сканер: снимок с найденными краями');
@@ -185,19 +193,20 @@ await withServer(async () => {
     await snap('scan-edges', 'сканер: края листа, углы можно двигать');
     log(`[${tag}] page errors: ${errors.length ? errors.join(' | ') : 'none'}`);
     await browser.close();
+    assert.deepEqual(errors, []);
   }
   const ocrReq = requests.filter((r) => /\/ocr\//.test(r.url)).length;
   const ext = requests.filter((r) => !r.url.startsWith(URL_BASE) && !/^(data|blob):/.test(r.url));
   log(`external requests: ${ext.length}${ext.length ? '\n' + [...new Set(ext.map((r) => new URL(r.url).host))].join('\n') : ''}`);
   log(`requests to /ocr/: ${ocrReq}`);
   writeFileSync(`${dir}/requests.txt`, requests.map((r) => `${r.tag} ${r.url}`).join('\n'));
+  assert.equal(ext.length, 0);
   const b64 = (f) => readFileSync(f).toString('base64');
   const html = `<body style="margin:0;background:#fff;font:12px sans-serif;width:1400px"><div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px">${shots
     .map((s) => `<figure style="margin:0;width:${s.wide ? 330 : 160}px"><img style="width:100%;border:1px solid #ccc" src="data:image/png;base64,${b64(s.f)}"><figcaption>${s.label}</figcaption></figure>`)
     .join('')}</div></body>`;
-  writeFileSync(join(tmpdir(), 'ocr-sheet.html'), html);
   const { browser, page } = await launch({ viewport: { width: 1400, height: 600 }, deviceScaleFactor: 1 });
-  await page.goto('file://' + join(tmpdir(), 'ocr-sheet.html'));
+  await page.setContent(html);
   await page.screenshot({ path: `${dir}/sheet.png`, fullPage: true });
   await browser.close();
 });

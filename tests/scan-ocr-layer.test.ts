@@ -135,6 +135,35 @@ describe('OCR run', () => {
     expect([...rep.layers.keys()]).toEqual(['p1']);
   });
 
+  it('does not wait for a terminated worker that leaves recognize pending', async () => {
+    const ctl = new AbortController();
+    const pages = [1, 2, 3].map((n) => ({ page: page({ id: `p${n}` }), no: n }));
+    const canvases: HTMLCanvasElement[] = [];
+    const rep = await recognizePages(pages, {
+      async recognize() {
+        if (canvases.length === 1) return raw;
+        queueMicrotask(() => ctl.abort());
+        return new Promise<never>(() => {});
+      },
+      async terminate() {},
+    }, {
+      render: async () => { const c = canvas(); canvases.push(c); return c; },
+      existingText: async () => 0,
+      signal: ctl.signal,
+    });
+    expect(rep.stopped).toBe(true);
+    expect([...rep.layers.keys()]).toEqual(['p1']);
+    expect(canvases.map(c => c.width)).toEqual([0, 0]);
+  }, 1000);
+
+  it('leaves blank pages unchanged', async () => {
+    const report = await recognizePages([{ page: page({ id: 'empty' }), no: 1 }], {
+      async recognize() { return { words: [] }; },
+      async terminate() {},
+    }, { render: async () => canvas(), existingText: async () => 0 });
+    expect(report.layers.size).toBe(0);
+  });
+
   it('counts text characters and builds the language string', () => {
     expect(textLength([{ str: ' a b ' }, { str: '\n' }])).toBe(2);
     expect(HAS_TEXT_MIN).toBeGreaterThan(2);

@@ -58,7 +58,7 @@ export async function writeFixture(name = 'fixture.pdf', pages = 3) {
 }
 
 export async function launch(profile) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.QA_CHROMIUM });
   const ctx = await browser.newContext({
     viewport: profile.viewport,
     isMobile: !!profile.isMobile,

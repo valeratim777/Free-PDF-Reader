@@ -66,6 +66,24 @@ export interface OcrReport {
   stopped: boolean;
 }
 
+// Tesseract terminates the worker without settling pending recognition promises.
+// Detach the listener on every exit, including a failed page and synchronous abort.
+async function recognizeOne(engine: Engine, canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<RawResult | null> {
+  if (!signal) return engine.recognize(canvas);
+  if (signal.aborted) return null;
+  let stop!: () => void;
+  const stopped = new Promise<null>((resolve) => { stop = () => resolve(null); });
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    return await Promise.race([engine.recognize(canvas), stopped]);
+  } catch (error) {
+    if (signal.aborted) return null;
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 /** Recognizes the given pages one by one; skips pages with text; stops cleanly on abort. */
 export async function recognizePages(pages: { page: DocPage; no: number }[], engine: Engine, hooks: OcrHooks): Promise<OcrReport> {
   const layers = new Map<string, OcrLayer>();
@@ -74,18 +92,17 @@ export async function recognizePages(pages: { page: DocPage; no: number }[], eng
   for (const { page, no } of pages) {
     if (hooks.signal?.aborted) return { layers, skipped, stopped: true };
     hooks.onProgress?.(done, pages.length, no);
-    if ((await hooks.existingText(page)) >= HAS_TEXT_MIN) {
+    const length = await hooks.existingText(page);
+    if (hooks.signal?.aborted) return { layers, skipped, stopped: true };
+    if (length >= HAS_TEXT_MIN) {
       skipped++;
     } else {
       const c = await hooks.render(page);
       try {
-        const raw = await engine.recognize(c).catch((e) => {
-          // Stopping terminates the recognizer mid-page: that page is simply not recognized.
-          if (hooks.signal?.aborted) return null;
-          throw e;
-        });
+        const raw = await recognizeOne(engine, c, hooks.signal);
         if (!raw || hooks.signal?.aborted) return { layers, skipped, stopped: true };
-        layers.set(page.id, toLayer(raw, c.width, c.height, page.rot));
+        const layer = toLayer(raw, c.width, c.height, page.rot);
+        if (layer.words.length) layers.set(page.id, layer);
       } finally {
         c.width = 0;
       }

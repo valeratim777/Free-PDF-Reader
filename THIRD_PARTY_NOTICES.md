@@ -11,6 +11,8 @@ in the built app under `fonts/LICENSE.txt`.
 | fontkit (`@cantoo/fontkit`) | Devon Govett, Cantoo and contributors | MIT |
 | DejaVu Fonts (`dejavu-fonts-ttf`) | Bitstream, Inc.; DejaVu changes are in the public domain | Bitstream Vera Fonts license |
 | Lucide icons (`lucide`) | Lucide Contributors (portions © Cole Bemis, Feather) | ISC |
+| Tesseract.js and Tesseract.js-core | Tesseract.js contributors | Apache License 2.0 |
+| tessdata_best (eng, rus, spa) | Google Inc. and Tesseract contributors | Apache License 2.0 |
 | fflate | Arjun Barrett | MIT |
 
 PDF.js also bundles CMaps, standard font data and WebAssembly decoders (OpenJPEG,

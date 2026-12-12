@@ -51,7 +51,7 @@ writeFileSync(
     'OCR components shipped with PDF Reader:',
     '- tesseract.js (worker) - Apache-2.0 - LICENSE-tesseract.js.txt',
     '- tesseract.js-core (Tesseract engine, WebAssembly) - Apache-2.0 - LICENSE-tesseract.js-core.txt',
-    '- tessdata_best language data (eng, rus, spa) - Apache-2.0 - LICENSE-tessdata.txt',
+    '- tessdata_best language data (eng, rus, spa) - Google Inc. and Tesseract contributors - Apache-2.0 - LICENSE-tessdata.txt',
     '',
   ].join('\n'),
 );
