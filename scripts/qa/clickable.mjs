@@ -23,6 +23,7 @@ const ALL_PROFILES = [
   { ...DESKTOP, name: 'desktop 1280', insets: null },
 ];
 const PROFILES = ONLY ? ALL_PROFILES.filter((p) => p.name.includes(ONLY)) : ALL_PROFILES;
+if (!PROFILES.length) throw new Error('No matching QA profile');
 
 /** Runs in the page: lists the pressable elements of the topmost layer and checks each. */
 function auditInPage({ insets }) {
@@ -195,17 +196,26 @@ async function run() {
       await page.waitForSelector('.menu');
     };
     await openMore();
-    const items = await sweep('меню «⋮»', openMore);
+    await sweep('меню «⋮»', openMore);
+    // Restore the popup after pressing its items and expose nested actions.
+    const expandMore = async () => {
+      await openMore();
+      await page.evaluate(() => document.querySelectorAll('.menu [aria-expanded="false"]').forEach((el) => el.click()));
+    };
+    await expandMore();
+    if (await page.locator('.menu-sub').count()) await audit('раскрытое меню');
     const menuLabels = await page.evaluate(() => [...document.querySelectorAll('.menu .menu-item')].map((b) => b.textContent.trim()));
     for (let i = 0; i < menuLabels.length; i++) {
-      await openMore();
+      await expandMore();
       const label = menuLabels[i];
       // Items that only toggle a mode or open an outside page leave no dialog behind; those that do are audited.
-      await page.locator('.menu .menu-item').nth(i).click().catch(() => {});
+      const action = page.locator('.menu .menu-item').nth(i);
+      if (!await action.isEnabled()) continue;
+      await action.click({ timeout: 5000 });
       await page.waitForTimeout(350);
       if (await page.locator('.modal-backdrop').count()) {
         const reopen = async () => {
-          await openMore();
+          await expandMore();
           await page.locator('.menu .menu-item').nth(i).click();
           await page.waitForTimeout(350);
         };

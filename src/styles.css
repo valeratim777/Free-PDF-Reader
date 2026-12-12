@@ -2551,6 +2551,28 @@ kbd {
   text-align: left;
 }
 
+.journal-dialog {
+  display: grid;
+  gap: 14px;
+}
+
+.journal-dialog progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.library .recent-head {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.library .journal-button {
+  min-height: 40px;
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .recent-head {
   display: flex;
   align-items: center;
