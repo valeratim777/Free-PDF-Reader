@@ -354,7 +354,7 @@ const en = {
   logCopied: 'Copied.',
   clearLog: 'Clear',
   recentClear: 'Clear',
-  recentClearAsk: 'Clear all recent files, including favorites, shelf status and ratings? Your original files will stay in place.',
+  recentClearAsk: 'Clear all recent files, including favorites, shelf status, notes and ratings? Your original files will stay in place.',
   compressTitle: 'Reduce file size',
   compressInfo:
     'Pages are saved as compressed pictures. Scans and photos shrink a lot, but text in the copy can no longer be selected or searched. Your document stays as it is.',
@@ -905,7 +905,7 @@ const ru: Record<Key, string> = {
   logCopied: 'Скопировано.',
   clearLog: 'Очистить',
   recentClear: 'Очистить',
-  recentClearAsk: 'Удалить все копии недавних файлов, включая избранное, отметки на полках и оценки? Исходные файлы останутся на месте.',
+  recentClearAsk: 'Удалить все копии недавних файлов, включая избранное, отметки на полках, заметки и оценки? Исходные файлы останутся на месте.',
   compressTitle: 'Уменьшить размер файла',
   compressInfo:
     'Страницы сохраняются как сжатые картинки. Сканы и фото сильно уменьшаются, но текст в копии нельзя будет выделить или найти поиском. Ваш документ не изменится.',

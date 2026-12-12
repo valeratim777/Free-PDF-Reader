@@ -3113,6 +3113,12 @@ html[data-theme='dark'] body.eyecare #viewer {
 .library-results h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .library-score { white-space: nowrap; }
 .library-score svg, .starred svg { color: #d97706; fill: #fbbf24; vertical-align: -1px; }
+.library-edit textarea.input { resize: vertical; font: inherit; }
+.library-search[hidden] { display: none; }
+@media (max-width: 500px) {
+  #welcome .recent-head .library-folders span { display: none; }
+  #welcome .recent-head .library-folders { justify-content: center; min-width: 40px; }
+}
 .library-edit { display: grid; gap: 16px; overflow-wrap: anywhere; }
 .library-edit .input { display: block; margin-top: 6px; min-height: 44px; }
 .library-stars { display: flex; margin-top: 6px; }

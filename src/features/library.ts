@@ -3,7 +3,7 @@ import type { RecentFile, Shelf } from './recent';
 
 export type Sort = 'date' | 'name' | 'size' | 'rating';
 export type Filter = 'all' | 'favorite' | Shelf;
-type Listing = { name: string; size: number; date: number; rating?: number; favorite?: boolean; shelf?: Shelf };
+type Listing = { name: string; note?: string; size: number; date: number; rating?: number; favorite?: boolean; shelf?: Shelf };
 
 function normalize(name: string): string {
   return name.toLowerCase().replace(/ё/g, 'е');
@@ -13,7 +13,7 @@ export function filterFiles<T extends Listing>(files: T[], query: string, sort: 
   const match = normalize(query.trim());
   const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   return files.filter((f) =>
-    (filter === 'all' || (filter === 'favorite' ? f.favorite : f.shelf === filter)) && normalize(f.name).includes(match),
+    (filter === 'all' || (filter === 'favorite' ? f.favorite : f.shelf === filter)) && (normalize(f.name).includes(match) || normalize(f.note ?? '').includes(match)),
   ).sort((a, b) => {
     const pinned = Number(!!b.favorite) - Number(!!a.favorite);
     if (pinned) return pinned;

@@ -15,6 +15,8 @@ export interface ReadingDetails {
   favorite?: boolean;
   shelf?: Shelf;
   rating?: number;
+  note?: string;
+  finishedYear?: number;
 }
 
 export interface RecentFile extends ReadingDetails {
@@ -33,7 +35,7 @@ export interface RecentFile extends ReadingDetails {
 // The automatic cache budget applies to history only. Explicitly collected books
 // stay on the device until the reader removes them.
 export function isCollected(file: ReadingDetails): boolean {
-  return !!(file.favorite || file.shelf || file.rating);
+  return !!(file.favorite || file.shelf || file.rating || file.note);
 }
 
 export function pruneIds(list: RecentFile[], maxItems = MAX_ITEMS, maxTotal = MAX_TOTAL): string[] {

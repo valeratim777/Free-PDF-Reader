@@ -8,7 +8,7 @@ const dir = 'docs/reports/feat-library';
 mkdirSync(dir, { recursive: true });
 
 await withServer(async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  const browser = await chromium.launch({ executablePath: process.env.QA_CHROMIUM || process.env.CHROMIUM });
   const pdf = [...await makePdf(4)];
   const shots = [];
   try {
@@ -58,6 +58,7 @@ await withServer(async () => {
       await book.locator('[aria-label="Полка и оценка"]').click();
       await page.locator('.library-edit select').selectOption('reading');
       await page.locator('.library-stars button').nth(3).click();
+      await page.locator('.library-edit textarea').fill('Вернуться к главе 2');
       await page.locator('.modal .btn-primary').click();
       await book.locator('.library-score').waitFor();
       await page.reload();
@@ -66,6 +67,28 @@ await withServer(async () => {
       await snap('#welcome');
       await page.locator('#welcome .library-tools select').first().selectOption('reading');
       assert.equal(await page.locator('#welcome .recent-item').count(), 1);
+      const notes = page.locator('#welcome .library-search');
+      await notes.fill('главе');
+      assert.equal(await book.count(), 1);
+      await notes.fill('');
+      await page.locator('#welcome .library-tools select').first().selectOption('all');
+      await book.locator('[aria-label="Полка и оценка"]').click();
+      assert.equal(await page.locator('.library-edit textarea').inputValue(), 'Вернуться к главе 2');
+      await page.locator('.library-edit select').selectOption('read');
+      await page.locator('.modal .btn-primary').click();
+      await book.locator('.recent-meta', { hasText: 'Прочитано' }).waitFor();
+      await page.locator('#welcome .journal-button').click();
+      await page.locator('.journal-dialog input').fill('12');
+      const download = page.waitForEvent('download');
+      await page.locator('.journal-dialog button').click();
+      const stream = await (await download).createReadStream();
+      let text = '';
+      for await (const chunk of stream.setEncoding('utf8')) text += chunk;
+      assert.match(text, /Вернуться к главе 2/);
+      assert(!text.includes('Детство'));
+      await page.locator('.modal .btn-primary').click();
+      await page.reload();
+      await page.locator('#welcome .journal-button', { hasText: '1 / 12' }).waitFor();
       await page.locator('#topbar button[aria-label="Ещё"]').first().click();
       if (profile === PHONE) await page.locator('.menu > .menu-item', { hasText: /^Файл/ }).click();
       await page.locator('.menu .menu-item', { hasText: 'Недавние файлы' }).click();

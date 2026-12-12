@@ -523,14 +523,14 @@ async function run() {
   });
 
   await step('Вставка страниц из другого PDF', async () => {
-    const ch = page.waitForEvent('filechooser', { timeout: 5000 });
-    ch.catch(() => {});
     await page.locator('#toolbar button[data-group="pages"]').click();
     await page.waitForSelector('#organizer');
-    await page.locator('#organizer button.org-btn', { hasText: /Из файла/ }).first().click();
-    const fc = await ch.catch(() => null);
-    if (fc) await fc.setFiles(fx.path);
-    await page.waitForTimeout(1200);
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 10000 }),
+      page.locator('#organizer button.org-btn', { hasText: /Из файла/ }).first().click(),
+    ]);
+    await chooser.setFiles(fx.path);
+    await page.waitForFunction(async () => (await import('/src/store.ts')).store.state.pages.length === 4, null, { timeout: 10000 });
     const n = (await model()).pages;
     expect(n === 4, `страниц ${n}`);
   });

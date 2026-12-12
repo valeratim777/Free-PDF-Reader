@@ -1,4 +1,6 @@
 import { Ellipsis, FileText, FolderOpen, FolderPlus, RefreshCw, Star, Trash2, X } from 'lucide';
+import { journalButton } from './readingJournal';
+import { completionYear } from '../features/journal';
 import { getLang, t } from '../i18n';
 import {
   filterFiles, folderContents, folders, forgetFolder, librarySort, mergeFolders, openFolderFile, pickFolder,
@@ -24,6 +26,7 @@ function select(label: string, options: Record<string, string>, value: string): 
 
 async function editDetails(file: RecentFile): Promise<ReadingDetails | 'remove' | undefined> {
   const shelf = select(t('libraryShelf'), { '': t('libraryEmptyShelf'), ...shelfNames() }, file.shelf ?? '');
+  const note = h('textarea.input', { rows: 3, maxLength: 4000, value: file.note ?? '' });
   let rating = file.rating ?? 0;
   const stars = h('div.library-stars', { role: 'group', 'aria-label': t('libraryRating') });
   const reset = iconButton(X, t('libraryResetRating'), () => rate(0));
@@ -44,10 +47,15 @@ async function editDetails(file: RecentFile): Promise<ReadingDetails | 'remove' 
       h('strong', {}, file.name),
       h('label', {}, t('libraryShelf'), shelf),
       h('div', {}, t('libraryRating'), stars),
+      h('label', {}, t('journalNote'), note),
     ),
     actions: [
       { label: t('recentRemove'), value: 'remove', danger: true },
-      { label: t('save'), primary: true, value: () => ({ shelf: (shelf.value || undefined) as Shelf | undefined, rating }) },
+      { label: t('save'), primary: true, value: () => ({
+        shelf: (shelf.value || undefined) as Shelf | undefined, rating,
+        note: note.value.trim() || undefined,
+        finishedYear: completionYear(shelf.value === 'read', file.finishedYear, new Date().getFullYear()),
+      }) },
     ],
   });
 }
@@ -57,12 +65,17 @@ export function libraryPanel(initial: RecentFile[], open: (item: RecentFile) => 
   let files = initial;
   const panel = h('section.recent.library');
   const results = h('div.library-results');
+  const journal = journalButton(() => files, (s) => shelfNames()[s as Shelf]);
   const query = search();
+  query.placeholder = t('journalSearch');
+  query.setAttribute('aria-label', t('journalSearch'));
   const filter = select(t('libraryShelf'), { all: t('libraryAll'), favorite: t('libraryFavorite'), ...shelfNames() }, 'all');
   const order = select(t('librarySort'), { date: t('libraryDate'), name: t('libraryName'), rating: t('libraryByRating') }, librarySort());
 
   async function refresh() {
     files = await listRecent();
+    journal.update();
+    query.hidden = files.length <= 6 && !files.some(f => f.note) && !query.value;
     if (!files.length) onEmpty();
     else render();
   }
@@ -119,7 +132,8 @@ export function libraryPanel(initial: RecentFile[], open: (item: RecentFile) => 
   }
 
   const folderButton = supportsFolders() ? h('button.link-btn.library-folders', { type: 'button',
-    onclick: () => void folderDialog(openFile) }, icon(FolderOpen, 18), t('libraryFolders')) : null;
+    onclick: () => void folderDialog(openFile), 'aria-label': t('libraryFolders'), title: t('libraryFolders') },
+    icon(FolderOpen, 18), h('span', {}, t('libraryFolders'))) : null;
   if (!files.length) {
     if (folderButton) {
       panel.append(folderButton);
@@ -132,7 +146,7 @@ export function libraryPanel(initial: RecentFile[], open: (item: RecentFile) => 
 
   panel.append(h('div.recent-head', {},
     h('h2', {}, t('libraryTitle')),
-    folderButton,
+    journal.button, folderButton,
     iconButton(Trash2, t('recentClear'), async () => {
       if (!await confirmDialog(t('recentClearAsk'), t('recentClear'), true)) return;
       await clearRecent();
@@ -142,7 +156,8 @@ export function libraryPanel(initial: RecentFile[], open: (item: RecentFile) => 
   filter.onchange = render;
   query.oninput = render;
   order.onchange = () => { setLibrarySort(order.value as Sort); render(); };
-  if (files.length > 6) panel.append(query);
+  query.hidden = files.length <= 6 && !files.some(f => f.note);
+  panel.append(query);
   panel.append(h('div.library-tools', {}, filter, order), results);
   render();
   return panel;
