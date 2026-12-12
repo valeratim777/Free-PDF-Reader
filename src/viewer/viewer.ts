@@ -1,3 +1,4 @@
+import { pageTurn } from './reflow';
 import { store } from '../store';
 import { visualSize } from '../pages';
 import { PageView, type PageHooks } from './pageView';
@@ -20,6 +21,8 @@ export class Viewer extends EventTarget {
   current = 0;
   /** Page-by-page reading: one page on screen, swipe sideways to turn it. */
   paged = false;
+  spread = false;
+  readonly wide = matchMedia('(min-width: 901px)');
   private visible = new Set<PageView>();
   private io: IntersectionObserver;
   private renderTimer = 0;
@@ -29,6 +32,9 @@ export class Viewer extends EventTarget {
   constructor(scroller: HTMLElement, private hooks: PageHooks) {
     super();
     this.scroller = scroller;
+    this.wide.addEventListener('change', () => {
+      if (!this.wide.matches && this.spread) this.setSpread(false);
+    });
     this.pagesEl = document.createElement('div');
     this.pagesEl.className = 'pages';
     scroller.appendChild(this.pagesEl);
@@ -65,7 +71,8 @@ export class Viewer extends EventTarget {
       this.pagesEl.replaceChildren();
       return;
     }
-    const scale = this.mode === 'custom' ? this.scale : this.fitScale(this.mode, pages[0].id);
+    this.current = Math.min(this.current, pages.length - 1);
+    const scale = this.mode === 'custom' ? this.scale : this.fitScale(this.mode, this.spread ? undefined : pages[0].id);
     this.scale = scale;
     const order: PageView[] = [];
     pages.forEach((p, i) => {
@@ -86,7 +93,6 @@ export class Viewer extends EventTarget {
     });
     this.order = order;
     for (const v of order) v.drawOverlay();
-    this.current = Math.min(this.current, order.length - 1);
     this.markShown();
     this.scheduleRender();
     this.updateCurrent();
@@ -96,6 +102,10 @@ export class Viewer extends EventTarget {
   setPaged(on: boolean): void {
     if (this.paged === on) return;
     const keep = this.current;
+    if (!on) {
+      this.spread = false;
+      this.scroller.classList.remove('spread');
+    }
     this.paged = on;
     this.scroller.classList.toggle('paged', on);
     this.markShown();
@@ -106,10 +116,23 @@ export class Viewer extends EventTarget {
     }
   }
 
-  /** In page-by-page mode only the current page is laid out. */
+  setSpread(on: boolean): void {
+    this.spread = on && this.wide.matches;
+    this.scroller.classList.toggle('spread', this.spread);
+    if (this.spread) this.setPaged(true);
+    this.markShown();
+    this.setMode('page');
+    this.scrollToPage(this.current);
+  }
+
+  turn(dir: 1 | -1): void {
+    this.scrollToPage(pageTurn(this.current, this.order.length, dir, this.spread));
+  }
+
+  /** In page-by-page mode lay out only the current page or spread. */
   private markShown(dir = 0): void {
     this.order.forEach((v, i) => {
-      const shown = i === this.current;
+      const shown = this.spread ? Math.floor(i / 2) === Math.floor(this.current / 2) : i === this.current;
       v.div.classList.toggle('shown', shown);
       if (!shown) v.div.classList.remove('turn-next', 'turn-prev');
     });
@@ -128,8 +151,16 @@ export class Viewer extends EventTarget {
   fitScale(mode: ZoomMode, pageId?: string): number {
     const p = store.state.pages.find((x) => x.id === pageId) ?? store.state.pages[this.current] ?? store.state.pages[0];
     if (!p) return 1;
-    const { w, h } = visualSize(p);
-    const sw = this.scroller.clientWidth - PAD * 2;
+    let { w, h } = visualSize(p);
+    if (this.spread) {
+      const pair = store.state.pages[this.current % 2 ? this.current - 1 : this.current + 1];
+      if (pair) {
+        const other = visualSize(pair);
+        w += other.w;
+        h = Math.max(h, other.h);
+      }
+    }
+    const sw = this.scroller.clientWidth - PAD * 2 - (this.spread ? GAP : 0);
     const sh = this.scroller.clientHeight - PAD * 2;
     if (mode === 'width') return clamp(Math.min(sw / w, 4));
     if (mode === 'page') return clamp(Math.min(sw / w, sh / h));

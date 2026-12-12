@@ -1,4 +1,8 @@
 import {
+  ChevronsDown,
+  Columns2,
+  BookText,
+  Volume1,
   CircleHelp,
   Clock,
   Combine,
@@ -41,6 +45,8 @@ import {
 } from 'lucide';
 import { store } from './store';
 import { getLang, langSetting, LANGS, setLang, t } from './i18n';
+import { installVolumeKeys } from './viewer/readerKeys';
+import { autoScroll, readingMode } from './viewer/readingMode';
 import { Viewer } from './viewer/viewer';
 import { installGestures } from './viewer/gestures';
 import { Tools, type SnapshotRequest, type Tool } from './annotations/tools';
@@ -59,7 +65,7 @@ import { busy, closeMenu, confirmDialog, dialog, dismissTopDialog, downloadBlob,
 import { closeOrganizer, openOrganizer } from './ui/organizer';
 import { addSource, blankPdfBytes, fileBytes, imagesToPdfBytes, insertBytes, NotPdfError, openBytes, pagesOf, registerAsset } from './features/documents';
 import { canShareFiles, download, exportPdf, save, share, suggestedName } from './features/save';
-import { exportImagesDialog, exportText, printDocument, readAloud } from './features/output';
+import { exportImagesDialog, exportText, exportWord, printDocument, readAloud } from './features/output';
 import { aboutDialog, authorDialog, numberingDialog, propertiesDialog, protectDialog, watermarkDialog } from './features/docTools';
 import { addImageAt, insertImage, signatureFlow, stampFlow } from './features/insert';
 import { clearSession, flushSession, loadSession, markRestored, peekSession, scheduleSessionSave, startSession } from './features/session';
@@ -98,6 +104,7 @@ const TOOL_KEYS = new Map<string, Tool>(
 
 export class App {
   viewer!: Viewer;
+  private syncVolume!: () => void;
   tools!: Tools;
   sidebar!: Sidebar;
   search!: Search;
@@ -157,6 +164,7 @@ export class App {
     viewerEl.addEventListener('pointerdown', () => (this.tapHadFocus = !!this.tools.selected || this.tools.isEditing()), true);
     viewerEl.addEventListener('bookmarks', () => this.markBookmarks());
     this.applyViewPrefs();
+    this.syncVolume = installVolumeKeys(this.viewer, () => this.pref('pr.volume', false));
     this.tools.setTool('select');
     this.tools.addEventListener('selfind', (e) => this.search.findText((e as CustomEvent<string>).detail));
     this.tools.addEventListener('seltranslate', (e) => void translateSelection((e as CustomEvent<string>).detail));
@@ -295,7 +303,7 @@ export class App {
         this.tools.nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0);
       } else if (store.isOpen && this.viewer.paged && !this.tools.selected && ['pagedown', 'pageup', 'arrowright', 'arrowleft'].includes(k)) {
         e.preventDefault();
-        this.viewer.scrollToPage(this.viewer.current + (k === 'pagedown' || k === 'arrowright' ? 1 : -1));
+        this.viewer.turn(k === 'pagedown' || k === 'arrowright' ? 1 : -1);
       } else if (store.isOpen && (k === 'pagedown' || (k === ' ' && !e.shiftKey && document.body.classList.contains('presenting')))) {
         if (document.body.classList.contains('presenting')) {
           e.preventDefault();
@@ -1129,6 +1137,7 @@ export class App {
         { label: t('exportText'), icon: FileText, action: () => void exportText() },
         { label: t('ocrMenu'), icon: ScanText, action: () => void ocrDialog(this.viewer.current) },
         { label: t('cropMenu'), icon: Crop, action: () => void cropDialog(this.viewer.current) },
+        { label: t('readerWord'), icon: FileText, action: () => void exportWord() },
         { section: t('secView'), label: t('pagedMode'), icon: BookOpen, action: () => this.togglePaged(), checked: this.viewer.paged },
         { label: t('fullScreenRead'), icon: Maximize2, action: () => this.setImmersive(true) },
         { id: 'night', label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
@@ -1136,6 +1145,19 @@ export class App {
         { label: t('keepAwake'), icon: Lightbulb, action: () => this.toggleKeepAwake(), checked: this.keepAwake() },
         { label: t('readAloud'), icon: Volume2, action: () => readAloud(this.viewer, this.viewer.scroller.parentElement!) },
         { label: t('presentation'), icon: Maximize2, action: () => this.togglePresentation(true) },
+        { label: t('readerMode'), icon: BookText, action: () => void readingMode(this.viewer, this.keepAwake()) },
+        { label: t('readerScroll'), icon: ChevronsDown, action: () => autoScroll(this.viewer, this.keepAwake()) },
+        ...(this.viewer.wide.matches && this.viewer.order.length > 1 ? [{
+          label: t('readerSpread'), icon: Columns2, checked: this.viewer.spread,
+          action: () => this.viewer.setSpread(!this.viewer.spread),
+        }] : []),
+        ...(native ? [{
+          label: t('readerVolume'), icon: Volume1, checked: this.pref('pr.volume', false),
+          action: () => {
+            this.setPref('pr.volume', !this.pref('pr.volume', false));
+            this.syncVolume();
+          },
+        }] : []),
       );
     }
     items.push(

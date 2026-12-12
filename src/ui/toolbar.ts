@@ -195,10 +195,10 @@ export class TopBar {
         h(
           'div.page-nav',
           {},
-          iconButton(ChevronLeft, t('prevPage'), () => viewer.scrollToPage(viewer.current - 1)),
+          iconButton(ChevronLeft, t('prevPage'), () => viewer.turn(-1)),
           this.pageInput,
           this.pageTotal,
-          iconButton(ChevronRight, t('nextPage'), () => viewer.scrollToPage(viewer.current + 1)),
+          iconButton(ChevronRight, t('nextPage'), () => viewer.turn(1)),
         ),
         h('div.sep'),
         h(
