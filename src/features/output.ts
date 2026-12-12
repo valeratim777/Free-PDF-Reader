@@ -7,6 +7,8 @@ import { pageText } from '../text';
 import { busy, dialog, downloadBlob, field, h, icon, iconButton, select, toast } from '../ui/dom';
 import { t } from '../i18n';
 import { Pause, Play, Square } from 'lucide';
+import { hiddenPages, pageParagraphs, type Paragraph } from '../viewer/reflow';
+import { buildDocx, DOCX_MIME } from '../export/docx';
 import type { Viewer } from '../viewer/viewer';
 
 async function renderPages(bytes: Uint8Array, pages: number[], dpi: number, mime: string, quality = 0.92): Promise<Blob[]> {
@@ -143,6 +145,35 @@ export async function exportText(): Promise<void> {
       parts.push(`--- ${t('page')} ${i + 1} ---\n${pt.text.trim()}\n`);
     }
     downloadBlob(new Blob([parts.join('\n')], { type: 'text/plain;charset=utf-8' }), suggestedName().replace(/\.pdf$/i, '.txt'));
+  } finally {
+    busy(false);
+  }
+}
+
+export async function exportWord(): Promise<void> {
+  if (!store.isOpen) return;
+  const skip = hiddenPages();
+  const pages = store.state.pages;
+  const ok = await dialog<boolean>({
+    title: t('readerWord'),
+    body: h('div', {}, h('p', {}, t('readerWordHint')), skip.size > 0 && h('p', {}, t('readerHidden'))),
+    actions: [
+      { label: t('cancel'), value: false },
+      { label: t('download'), value: true, primary: true },
+    ],
+  });
+  if (!ok) return;
+  busy(true);
+  try {
+    const content: Paragraph[] = [];
+    for (const page of pages) {
+      if (!skip.has(page.id)) content.push(...await pageParagraphs(page));
+    }
+    if (!content.length) return toast(t('readerEmpty'));
+    const bytes = buildDocx(content);
+    downloadBlob(new Blob([bytes.slice()], { type: DOCX_MIME }), suggestedName().replace(/\.pdf$/i, '.docx'));
+  } catch (e) {
+    toast(t('errorSave', { msg: (e as Error).message }), 'error');
   } finally {
     busy(false);
   }

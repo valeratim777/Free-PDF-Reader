@@ -144,7 +144,7 @@ export function installGestures(viewer: Viewer, opts: GestureOptions): void {
       const atEdge = dx < 0 ? s.sl >= maxLeft - 2 : s.sl <= 2;
       if (atEdge) {
         lastTap = null;
-        viewer.scrollToPage(viewer.current + (dx < 0 ? 1 : -1));
+        viewer.turn(dx < 0 ? 1 : -1);
         return;
       }
     }

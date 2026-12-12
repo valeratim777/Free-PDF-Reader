@@ -544,6 +544,20 @@ const en = {
   libraryForgetFolder: 'Remove folder from the list',
   libraryRefresh: 'Refresh folder',
   libraryUnavailable: 'Folder unavailable. Check access or select the folder again.',
+  // ---- reader ----
+  readerWord: 'PDF → Word (.docx)',
+  readerWordHint: 'Text and paragraphs only, without page layout or pictures. Run text recognition on scans first.',
+  readerEmpty: 'No text to export. Try recognizing text first.',
+  readerHidden: 'Pages with redactions or whiteout are omitted.',
+  readerMode: 'Reading mode',
+  readerOriginal: 'Show on page',
+  readerLeading: 'Line spacing',
+  readerMargins: 'Margins',
+  readerWarm: 'Warm',
+  readerVolume: 'Turn pages with volume keys',
+  readerScroll: 'Auto-scroll',
+  readerSpread: 'Two-page view',
+  readerFail: 'Could not load this page.',
 };
 
 export type Key = keyof typeof en;
@@ -1081,6 +1095,20 @@ const ru: Record<Key, string> = {
   libraryForgetFolder: 'Убрать папку из списка',
   libraryRefresh: 'Обновить папку',
   libraryUnavailable: 'Папка недоступна. Проверьте разрешения или выберите её заново.',
+  // ---- reader ----
+  readerWord: 'PDF → Word (.docx)',
+  readerWordHint: 'Текст и абзацы, без оформления страниц и картинок. Для сканов сначала запустите распознавание текста.',
+  readerEmpty: 'Нет текста для экспорта. Попробуйте сначала распознать текст.',
+  readerHidden: 'Страницы со скрытыми и замазанными областями пропущены.',
+  readerMode: 'Режим чтения',
+  readerOriginal: 'Показать на странице',
+  readerLeading: 'Интервал',
+  readerMargins: 'Поля',
+  readerWarm: 'Тёплая',
+  readerVolume: 'Листать кнопками громкости',
+  readerScroll: 'Автопрокрутка',
+  readerSpread: 'Разворот',
+  readerFail: 'Не удалось загрузить страницу.',
 };
 
 const tables: Record<string, Record<Key, string>> = { en, ru };
