@@ -33,6 +33,7 @@ export async function helpDialog(): Promise<void> {
     [`${MOD}O · ${MOD}S · ${MOD}Shift+S`, 'keyOpenSave'],
     [`${MOD}P`, 'keyPrint'],
     [`${MOD}F`, 'keyFind'],
+    [`${MOD}K`, 'findCommand'],
     [`${MOD}Z · ${MOD}Y`, 'keyUndo'],
     [`${MOD}+ · ${MOD}− · ${MOD}0`, 'keyZoom'],
     [`Delete · ${MOD}D · ← ↑ → ↓`, 'keyDelete'],

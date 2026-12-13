@@ -473,6 +473,8 @@ const en = {
   translateSelTitle: 'Translate selection',
   translateSelOnline: 'Translate online',
   translateSelWorking: 'Translating…',
+  translateSelNote: 'Translate online sends only the excerpt shown above to Google Translate.',
+  translateSelLimit: 'Only the first 1,500 characters of your selection are shown and translated.',
   // ---- scan-ocr ----
   ocrTitle: 'Recognize text',
   ocrMenu: 'Recognize text (OCR)',
@@ -1052,6 +1054,8 @@ const ru: Record<Key, string> = {
   translateSelTitle: 'Перевод выделенного',
   translateSelOnline: 'Перевести онлайн',
   translateSelWorking: 'Перевожу…',
+  translateSelNote: 'При нажатии «Перевести онлайн» в Google Переводчик уйдёт только показанный выше фрагмент.',
+  translateSelLimit: 'Показаны и переводятся первые 1500 символов выделения.',
   // ---- scan-ocr ----
   ocrTitle: 'Распознать текст',
   ocrMenu: 'Распознать текст (OCR)',

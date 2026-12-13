@@ -5,6 +5,7 @@
 // scripts/copy-assets.mjs): nothing is fetched from the internet, and nothing is loaded
 // until the user asks to recognize.
 import type { CropInsets, DocPage, OcrLayer, OcrWord } from '../model';
+import { isNativeApp } from './native';
 
 export type OcrLang = 'rus' | 'eng' | 'spa';
 export const OCR_LANGS: OcrLang[] = ['rus', 'eng', 'spa'];
@@ -138,7 +139,9 @@ export async function createEngine(langs: OcrLang[], onStatus?: (s: string, prog
     corePath: core,
     langPath: root + 'lang',
     workerBlobURL: false,
-    gzip: true,
+    // Android's asset packager expands .gz files and strips the suffix.
+    // Web and Electron ship the original compressed language packs.
+    gzip: !isNativeApp(),
     cacheMethod: 'none',
     logger: (m: { status: string; progress: number }) => onStatus?.(m.status, m.progress),
   });

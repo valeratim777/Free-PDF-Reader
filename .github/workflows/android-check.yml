@@ -8,6 +8,8 @@ on:
       - 'android/**'
       - 'src/**'
       - 'package*.json'
+      - 'scripts/copy-assets.mjs'
+      - 'scripts/check-apk.mjs'
       - 'capacitor.config.json'
       - '.github/workflows/android-check.yml'
   workflow_dispatch:
@@ -31,3 +33,4 @@ jobs:
       - name: assembleDebug
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+      - run: node scripts/check-apk.mjs android/app/build/outputs/apk/debug/app-debug.apk

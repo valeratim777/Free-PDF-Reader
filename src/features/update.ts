@@ -9,7 +9,7 @@ import { Download, X } from 'lucide';
 import { h, icon, toast } from '../ui/dom';
 import { t } from '../i18n';
 import { store as doc } from '../store';
-import { desktopBridge, isNativeApp, openExternal } from './native';
+import { desktopBridge, isAndroidDebug, isNativeApp, openExternal } from './native';
 import { flushSession } from './session';
 
 export const APP_VERSION = __APP_VERSION__;
@@ -35,9 +35,9 @@ interface AndroidUpdater {
   addListener(event: 'progress', cb: (p: { loaded: number; total: number }) => void): Promise<{ remove(): Promise<void> }>;
 }
 
-/** True for the Windows/desktop and Android apps; the web version updates by itself. */
-export function isInstalledApp(): boolean {
-  return isNativeApp() || !!desktopBridge();
+/** A release APK cannot update an Android test install with a different package ID. */
+export function canCheckForUpdates(): boolean {
+  return (isNativeApp() && !isAndroidDebug()) || !!desktopBridge();
 }
 
 /** True when version `a` is newer than `b` ("1.10.0" > "1.9.2"). */
@@ -188,10 +188,8 @@ function showBanner(version: string, plan: { url: string; install: Install | nul
  * twice a day and stay quiet unless there is something new.
  */
 export async function checkForUpdates(manual = false): Promise<void> {
-  if (!manual) {
-    if (!isInstalledApp()) return;
-    if (Date.now() - (parseInt(stored('pr.updateChecked'), 10) || 0) < CHECK_EVERY) return;
-  }
+  if (!canCheckForUpdates()) return;
+  if (!manual && Date.now() - (parseInt(stored('pr.updateChecked'), 10) || 0) < CHECK_EVERY) return;
   let rel: Release;
   try {
     const res = await fetch(LATEST_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });

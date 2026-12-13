@@ -8,6 +8,7 @@ import { logError } from './errorlog';
 export type { NativeFile };
 
 interface CapacitorGlobal {
+  DEBUG?: boolean;
   isNativePlatform?: () => boolean;
 }
 
@@ -27,6 +28,10 @@ interface DesktopBridge {
 
 export function isNativeApp(): boolean {
   return !!(window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.isNativePlatform?.();
+}
+
+export function isAndroidDebug(): boolean {
+  return isNativeApp() && (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.DEBUG === true;
 }
 
 export function desktopBridge(): DesktopBridge | null {

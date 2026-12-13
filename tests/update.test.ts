@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isNewer, sha256Of } from '../src/features/update';
+import { describe, expect, it, vi } from 'vitest';
+import { canCheckForUpdates, isNewer, sha256Of } from '../src/features/update';
 
 describe('isNewer', () => {
   it('compares dotted versions numerically', () => {
@@ -24,4 +24,19 @@ describe('sha256Of', () => {
     expect(sha256Of({})).toBe('');
     expect(sha256Of({ digest: 'md5:abc' })).toBe('');
   });
+});
+
+it('only offers releases to the regular installed app, never to the separate Android test package', () => {
+  try {
+    vi.stubGlobal('window', {});
+    expect(canCheckForUpdates()).toBe(false);
+    vi.stubGlobal('window', { Capacitor: { DEBUG: true, isNativePlatform: () => true } });
+    expect(canCheckForUpdates()).toBe(false);
+    vi.stubGlobal('window', { Capacitor: { DEBUG: false, isNativePlatform: () => true } });
+    expect(canCheckForUpdates()).toBe(true);
+    vi.stubGlobal('window', { desktop: {} });
+    expect(canCheckForUpdates()).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -80,7 +80,7 @@ import { ocrDialog } from './features/ocrDialog';
 import { rotatePage } from './export/cropMath';
 import { cropDialog } from './features/cropPages';
 import { bookmarkedPages, isBookmarked, toggleBookmark } from './features/bookmarks';
-import { checkForUpdates, isInstalledApp } from './features/update';
+import { checkForUpdates, canCheckForUpdates } from './features/update';
 import { clearPages, pageInfo } from './pages';
 import { annBBox, translateAnn } from './geometry';
 import { uid, type Annotation, type Asset } from './model';
@@ -300,9 +300,10 @@ export class App {
         e.preventDefault();
         this.tools.deleteSelected();
       } else if (k === 'escape') {
-        if (this.tools.selected) this.tools.select(null);
+        if (document.body.classList.contains('presenting')) this.togglePresentation(false);
+        else if (document.body.classList.contains('immersive')) this.setImmersive(false);
+        else if (this.tools.selected) this.tools.select(null);
         else if (this.tools.tool !== 'select') this.tools.setTool('select');
-        else if (document.body.classList.contains('presenting')) this.togglePresentation(false);
       } else if (this.tools.selected && k.startsWith('arrow')) {
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
@@ -919,8 +920,10 @@ export class App {
   }
 
   togglePresentation(on = !document.body.classList.contains('presenting')): void {
+    if (document.body.classList.contains('presenting') === on) return;
     document.body.classList.toggle('presenting', on);
     if (on) {
+      this.setImmersive(false);
       this.tools.setTool('hand');
       document.documentElement.requestFullscreen?.().catch(() => {});
       this.viewer.setMode('page');
@@ -1008,7 +1011,8 @@ export class App {
     if (this.tapHadFocus || this.tools.selected || this.tools.isEditing() || document.querySelector('.modal-backdrop, .menu, #organizer')) return;
     if (!(target as Element | null)?.closest?.('.page')) return;
     if (window.getSelection()?.toString()) return;
-    this.setImmersive(!document.body.classList.contains('immersive'));
+    if (document.body.classList.contains('presenting')) this.togglePresentation(false);
+    else this.setImmersive(!document.body.classList.contains('immersive'));
   }
 
   /** Bookmark ribbons on the pages the reader marked. */
@@ -1158,7 +1162,7 @@ export class App {
       { label: t('authorName'), icon: User, action: () => void authorDialog() },
     );
     if (this.installPrompt) items.push({ label: t('installApp'), icon: MonitorDown, action: () => void this.install() });
-    if (isInstalledApp()) items.push({ label: t('checkUpdates'), icon: RefreshCw, action: () => void checkForUpdates(true) });
+    if (canCheckForUpdates()) items.push({ label: t('checkUpdates'), icon: RefreshCw, action: () => void checkForUpdates(true) });
     items.push({ label: t('about'), icon: Info, action: () => void aboutDialog() });
     // Later packages: add new items at the END of their section (just before the next `section:` item or, for the
     // last section, before this line) — the phone layout below picks them up by section without further changes.
