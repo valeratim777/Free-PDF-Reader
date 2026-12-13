@@ -1,3 +1,4 @@
+import { registerPlugin } from '@capacitor/core';
 import { isNativeApp } from '../features/native';
 import { store } from '../store';
 import type { Viewer } from './viewer';
@@ -8,13 +9,13 @@ interface ReaderKeys {
 
 export function installVolumeKeys(viewer: Viewer, enabled: () => boolean): () => void {
   if (!isNativeApp()) return () => {};
-  const plugin = import('@capacitor/core').then(m => m.registerPlugin<ReaderKeys>('ReaderKeys'));
+  const plugin = registerPlugin<ReaderKeys>('ReaderKeys');
   let active: boolean | undefined;
   const sync = () => {
     const on = enabled() && store.isOpen;
     if (active === on) return;
     active = on;
-    void plugin.then(p => p.enable({ on })).catch(() => { active = undefined; });
+    void plugin.enable({ on }).catch(() => { active = undefined; });
   };
   sync();
   store.onChange(sync);

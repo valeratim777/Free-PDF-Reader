@@ -498,19 +498,44 @@ export class App {
 
   // ---------------- files ----------------
 
+  private openingOnAndroid = false;
+
   async openDialog(): Promise<void> {
-    if (!(await this.confirmDiscard())) return;
     if (isNativeApp()) {
-      // The system picker: the app may then save back into the chosen file.
+      // Capacitor can track only one outstanding activity result per plugin.
+      if (this.openingOnAndroid) return;
+      this.openingOnAndroid = true;
       try {
+        if (!(await this.confirmDiscard())) return;
         const r = await nativePickPdf();
         if (r) await this.openFile(r.file, null, r.doc, r.doc.uri);
         return;
       } catch (e) {
-        console.warn('system picker', e);
         logError('picker', e);
+        const { code, message } = (e ?? {}) as { code?: string; message?: string };
+        if (code !== 'UNAVAILABLE' && code !== 'UNIMPLEMENTED') {
+          toast(t(openErrorKey(code), { msg: message || String(e) }), 'error', 8000);
+          return;
+        }
+        // A fresh user gesture is required for a WebView file input. Never
+        // open a second picker on cancellation or after a document read error.
+        const retry = await dialog<boolean>({
+          title: t('openPdf'),
+          body: t('pickerFallback'),
+          actions: [
+            { label: t('cancel'), value: false },
+            { label: t('openPdf'), value: true, primary: true },
+          ],
+        });
+        if (!retry) return;
+      } finally {
+        this.openingOnAndroid = false;
       }
+      const selected = await pickFiles('application/pdf', false);
+      if (selected[0]) await this.openFile(selected[0]);
+      return;
     }
+    if (!(await this.confirmDiscard())) return;
     const picker = (window as unknown as { showOpenFilePicker?: (o: unknown) => Promise<FileSystemFileHandle[]> }).showOpenFilePicker;
     if (picker) {
       let handle: FileSystemFileHandle | undefined;

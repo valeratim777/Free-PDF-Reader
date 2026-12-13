@@ -1,6 +1,7 @@
 // Integration with the native shells: the Android app (Capacitor) and the
 // desktop app (Electron). In a normal browser none of this runs.
 
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { guessMime, makeDrain, type Batch, type Delivery, type NativeFile, type OpenedDoc } from './incoming';
 import type { Folder, FolderFile } from './library';
 import { logError } from './errorlog';
@@ -69,7 +70,6 @@ export async function httpGet(url: string, signal: AbortSignal): Promise<{ statu
   const desktop = desktopBridge();
   if (desktop?.httpGet) return abortable(desktop.httpGet(url), signal);
   if (isNativeApp()) {
-    const { CapacitorHttp } = await import('@capacitor/core');
     const u = new URL(url);
     const r = await abortable(
       CapacitorHttp.get({ url: `${u.origin}${u.pathname}`, params: Object.fromEntries(u.searchParams), responseType: 'text', connectTimeout: 15000, readTimeout: 30000 }),
@@ -105,18 +105,15 @@ interface FilesPlugin {
   addListener(event: 'filesReceived', cb: () => void): Promise<unknown>;
 }
 
-let filesPlugin: Promise<FilesPlugin> | null = null;
-
-function files(): Promise<FilesPlugin> {
-  filesPlugin ??= import('@capacitor/core').then(({ registerPlugin }) => registerPlugin<FilesPlugin>('Files'));
-  return filesPlugin;
-}
+// Capacitor proxies synthesize a method for every property, including "then".
+// Never resolve a Promise with the plugin itself. Await only its method calls.
+const files = registerPlugin<FilesPlugin>('Files');
 
 export const nativeFolders = {
-  async pick() { return (await (await files()).pickFolder()).folder ?? null; },
-  async list() { return (await (await files()).listFolders()).folders; },
-  async contents(id: string) { return (await (await files()).folderContents({ id })).files; },
-  async forget(id: string) { return (await files()).forgetFolder({ id }); },
+  async pick() { return (await files.pickFolder()).folder ?? null; },
+  async list() { return (await files.listFolders()).folders; },
+  async contents(id: string) { return (await files.folderContents({ id })).files; },
+  async forget(id: string) { return files.forgetFolder({ id }); },
 };
 
 /** Writes a blob into the app's cache and returns its file:// address. */
@@ -132,7 +129,6 @@ export async function readNativeFile(f: NativeFile): Promise<File> {
   const type = guessMime(f.name, f.mime);
   let blob: Blob;
   try {
-    const { Capacitor } = await import('@capacitor/core');
     const r = await fetch(Capacitor.convertFileSrc(f.path));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     blob = await r.blob();
@@ -148,32 +144,30 @@ export async function readNativeFile(f: NativeFile): Promise<File> {
 
 /** The system "Open" picker for a PDF. Null when cancelled; throws when the picker is not available. */
 export async function nativePickPdf(): Promise<{ file: File; doc: { uri: string; writable: boolean } } | null> {
-  const r = await (await files()).pickPdf();
+  const r = await files.pickPdf();
   if (!r.file) return null;
   return { file: await readNativeFile(r.file), doc: { uri: r.file.uri, writable: r.file.writable } };
 }
 
 /** Writes the saved PDF back into the document it was opened from. */
 export async function nativeWriteBack(uri: string, blob: Blob, name: string): Promise<void> {
-  await (await files()).writeBack({ uri, path: await toCache(blob, name) });
+  await files.writeBack({ uri, path: await toCache(blob, name) });
 }
 
 /** "Save as": the system asks where. Null when the person cancelled. */
 export async function nativeSaveAs(blob: Blob, name: string, mime: string): Promise<{ uri: string; name: string } | null> {
-  const r = await (await files()).saveAs({ path: await toCache(blob, name), name, mime });
+  const r = await files.saveAs({ path: await toCache(blob, name), name, mime });
   return r.uri ? { uri: r.uri, name: r.name || name } : null;
 }
 
 /** Prints a PDF with the Android print dialog (printers, "Save as PDF"). */
 export async function nativePrint(blob: Blob, name: string): Promise<void> {
-  await (await files()).print({ path: await toCache(blob, name), name });
+  await files.print({ path: await toCache(blob, name), name });
 }
 
 export function keepScreenOn(on: boolean): void {
   if (isNativeApp()) {
-    void files()
-      .then((f) => f.keepScreenOn({ on }))
-      .catch(() => {});
+    void files.keepScreenOn({ on }).catch(() => {});
     return;
   }
   // Browsers: the Screen Wake Lock API, while the page is visible.
@@ -245,7 +239,7 @@ export type SystemFiles = Delivery;
 
 /** Opens a document again by its address (Android; a recent file that is too big to keep a copy of). */
 export async function nativeReopen(uri: string): Promise<{ file: File; doc: OpenedDoc }> {
-  const r = await (await files()).openUri({ uri });
+  const r = await files.openUri({ uri });
   return { file: await readNativeFile(r.file), doc: { uri: r.file.uri, writable: r.file.writable } };
 }
 
@@ -259,10 +253,9 @@ export async function listenForSystemFiles(open: (r: SystemFiles) => Promise<voi
     return;
   }
   if (!isNativeApp()) return;
-  const plugin = await files();
   // Each batch is handed out once, however many times the app is told about it.
   const drain = makeDrain(
-    () => plugin.takePending() as Promise<{ batches: Batch[] }>,
+    () => files.takePending() as Promise<{ batches: Batch[] }>,
     readNativeFile,
     open,
   );
@@ -270,6 +263,6 @@ export async function listenForSystemFiles(open: (r: SystemFiles) => Promise<voi
     logError('incoming', e);
     open({ files: [], error: String((e as Error)?.message ?? e), code: 'io' });
   });
-  await plugin.addListener('filesReceived', () => void run());
+  await files.addListener('filesReceived', () => void run());
   await run();
 }

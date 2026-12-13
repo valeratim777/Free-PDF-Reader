@@ -5,6 +5,7 @@
 // publishes, and installed over the current app. The portable .exe and the Mac
 // app get a direct link to the matching download instead.
 // Only the public release list is fetched; nothing about the user is sent.
+import { registerPlugin } from '@capacitor/core';
 import { Download, X } from 'lucide';
 import { h, icon, toast } from '../ui/dom';
 import { t } from '../i18n';
@@ -103,7 +104,6 @@ async function updatePlan(rel: Release): Promise<{ url: string; install: Install
     return {
       url,
       install: async (onProgress) => {
-        const { registerPlugin } = await import('@capacitor/core');
         const updater = registerPlugin<AndroidUpdater>('Updater');
         const sub = await updater.addListener('progress', (p) => onProgress(p.total > 0 ? p.loaded / p.total : 0));
         try {

@@ -3,7 +3,7 @@ import { installVolumeKeys } from '../src/viewer/readerKeys';
 import { store } from '../src/store';
 import type { Viewer } from '../src/viewer/viewer';
 
-const enable = vi.hoisted(() => vi.fn());
+const enable = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ enable }) }));
 vi.mock('../src/features/native', () => ({ isNativeApp: () => true }));
 

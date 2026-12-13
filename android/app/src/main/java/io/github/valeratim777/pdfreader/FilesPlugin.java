@@ -180,11 +180,22 @@ public class FilesPlugin extends Plugin {
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/pdf", "application/x-pdf", "application/octet-stream" });
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(call, intent, "pickResult");
-        } catch (Exception e) {
-            call.reject("unavailable", "UNAVAILABLE");
-        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                startActivityForResult(call, intent, "pickResult");
+            } catch (RuntimeException unavailable) {
+                // Some phones disable DocumentsUI but still provide a file manager.
+                Intent alternate = new Intent(Intent.ACTION_GET_CONTENT);
+                alternate.addCategory(Intent.CATEGORY_OPENABLE);
+                alternate.setType("application/pdf");
+                alternate.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivityForResult(call, alternate, "pickResult");
+                } catch (RuntimeException e) {
+                    call.reject(describe(e), "UNAVAILABLE");
+                }
+            }
+        });
     }
 
     @ActivityCallback
