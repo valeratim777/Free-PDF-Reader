@@ -37,6 +37,13 @@ async function waitFor(label, check, seconds = 30) {
 }
 
 function hierarchy() {
+  // On a slow, freshly booted Google APIs emulator the Pixel launcher may
+  // stop responding and cover the reader. Never dismiss a reader error.
+  if (process.env.GITHUB_ACTIONS === 'true' &&
+      shell('dumpsys', 'window').split('\n').some(line => line.includes('mCurrentFocus=') && line.includes('u0 Application Not Responding: com.google.android.apps.nexuslauncher}'))) {
+    annotate('notice', 'Closing a stalled emulator launcher');
+    shell('am', 'force-stop', 'com.google.android.apps.nexuslauncher');
+  }
   const path = '/sdcard/picker-window.xml';
   const dump = shell('uiautomator', 'dump', path);
   if (!dump.includes('dumped')) throw new Error(dump);
@@ -180,7 +187,6 @@ function launch() {
 }
 
 async function checkUpgrade() {
-  adb('install', 'previous.apk');
   launch();
   await waitFor('installed reader ' + upgrade, welcomeButton);
   screenshot('previous');
@@ -199,7 +205,6 @@ async function checkUpgrade() {
 }
 
 async function checkDebug() {
-  adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
   launch();
   const pid = shell('pidof', pkg);
   adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
@@ -223,8 +228,15 @@ try {
   const page = pdf.addPage([400, 600]);
   page.drawRectangle({ x: 100, y: 200, width: 200, height: 200, color: rgb(0, 1, 0) });
   page.drawText(file, { x: 40, y: 500, size: 24 });
-  save(file, await pdf.save());
-  adb('push', out + '/' + file, '/sdcard/Download/' + file);
+  const pdfBytes = await pdf.save();
+  save(file, pdfBytes);
+  await waitFor('emulator boot', () => shell('getprop', 'sys.boot_completed') === '1', 90);
+  adb('install', '-r', upgrade ? 'previous.apk' : 'android/app/build/outputs/apk/debug/app-debug.apk');
+  // Android may report boot completion before shared storage is writable.
+  await waitFor('PDF in Downloads', () => {
+    adb('push', out + '/' + file, '/sdcard/Download/' + file);
+    return shell('stat', '-c', '%s', '/sdcard/Download/' + file) === String(pdfBytes.length);
+  }, 60);
   shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + file);
   adb('logcat', '-c');
   const android = shell('getprop', 'ro.build.version.release');
