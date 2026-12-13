@@ -61,15 +61,15 @@ function tapNode(node) {
 }
 
 // The marker at the centre of the page distinguishes our document from a blank canvas.
-function inspect() {
-  const button = document.querySelector('#welcome .drop-zone button');
+function inspect(selector) {
+  const button = document.querySelector(selector);
   const box = button?.getBoundingClientRect();
   const canvas = document.querySelector('.rendered .pageCanvas');
   return {
     button: box?.width && box.height && {
       x: (box.x + box.width / 2) * devicePixelRatio,
       y: (box.y + box.height / 2) * devicePixelRatio,
-      label: button.innerText,
+      label: button.innerText || button.getAttribute('aria-label'),
     },
     name: document.querySelector('.file-name')?.textContent,
     pixel: canvas && Array.from(canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data),
@@ -78,7 +78,7 @@ function inspect() {
   };
 }
 
-async function webView() {
+async function webView(selector = '#welcome .drop-zone button') {
   const response = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(3000) });
   const target = (await response.json()).find(t => t.type === 'page' && t.url.includes('localhost'));
   if (!target) return;
@@ -90,7 +90,7 @@ async function webView() {
       signal.onabort = () => reject(signal.reason);
       ws.onerror = () => reject(new Error('WebView debugger unavailable'));
       ws.onopen = () => ws.send(JSON.stringify({
-        id: 1, method: 'Runtime.evaluate', params: { expression: '(' + inspect + ')()', returnByValue: true },
+        id: 1, method: 'Runtime.evaluate', params: { expression: '(' + inspect + ')(' + JSON.stringify(selector) + ')', returnByValue: true },
       }));
       ws.onmessage = ({ data }) => {
         const message = JSON.parse(data);
@@ -111,12 +111,24 @@ async function webView() {
   }
 }
 
-async function openPicker(attempt) {
-  await waitFor('reader in foreground', () => hierarchy().some(n => n.getAttribute('package') === pkg));
-  const button = await waitFor('visible Open PDF button', async () => (await webView())?.button);
-  console.log('Welcome button', button);
-  screenshot(attempt + '-welcome');
+function annotate(type, message) {
+  // Keep the failure reason visible on the check even without downloading logcat.
+  const safe = String(message).slice(0, 1700).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  console.log('::' + type + '::' + safe);
+}
+
+async function pressButton(selector) {
+  const button = await waitFor('visible control ' + selector, async () => (await webView(selector))?.button);
+  console.log('WebView button', button);
   tap(button.x, button.y);
+}
+
+async function openPicker(attempt, selector) {
+  await waitFor('reader in foreground', () => hierarchy().some(n => n.getAttribute('package') === pkg));
+  if (attempt === 'menu') await pressButton('#moreActions');
+  await waitFor('control ' + selector, async () => (await webView(selector))?.button);
+  screenshot(attempt + '-reader');
+  await pressButton(selector);
   const nodes = await waitFor('Android DocumentsUI', picker);
   screenshot(attempt + '-picker');
   return nodes;
@@ -152,9 +164,14 @@ try {
   const pid = shell('pidof', pkg);
   adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
 
-  await openPicker('1');
+  const android = shell('getprop', 'ro.build.version.release');
+  const api = shell('getprop', 'ro.build.version.sdk');
+  annotate('notice', 'Android ' + android + ' API ' + api);
+  await openPicker('welcome', '#welcome .drop-zone button');
   shell('input', 'keyevent', 'KEYCODE_BACK');
-  const nodes = await openPicker('2');
+  await openPicker('toolbar', '#topbar .bar-left button:not(.doc-only)');
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  const nodes = await openPicker('menu', '.menu > .menu-item');
   await selectFixture(nodes);
   await waitFor('return to reader', () => hierarchy().some(n => n.getAttribute('package') === pkg));
   await waitFor('correct filename and green marker rendered by PDF.js', async () => {
@@ -163,11 +180,15 @@ try {
     return state?.name === file && r < 30 && g > 220 && b < 30 && a === 255;
   });
   screenshot('4-rendered');
-  console.log('PASS: cancelled, reopened, selected and rendered', file);
+  annotate('notice', 'PASS Android ' + android + ' API ' + api + ' — welcome, toolbar, menu, cancellation, file and green marker verified');
 } catch (error) {
   try { screenshot('failure'); } catch {}
   try { hierarchy(); } catch {}
-  try { console.log('Last WebView state', await webView()); } catch {}
+  let state = null;
+  try { state = await webView(); } catch {}
+  let focus = '';
+  try { focus = shell('dumpsys', 'window').split('\n').find(line => line.includes('mCurrentFocus=')); } catch {}
+  annotate('error', [error.message, error.cause?.message, focus, JSON.stringify(state)].filter(Boolean).join(' | '));
   throw error;
 } finally {
   try { save('logcat.txt', adb('logcat', '-d', '-v', 'threadtime')); } catch {}
