@@ -45,6 +45,8 @@ import { store } from './store';
 import { getLang, langSetting, LANGS, setLang, t } from './i18n';
 import { installVolumeKeys } from './viewer/readerKeys';
 import { autoScroll, readingMode } from './viewer/readingMode';
+import { findFields } from './viewer/forms';
+import { profileDialog } from './features/profile';
 import { Viewer } from './viewer/viewer';
 import { installGestures } from './viewer/gestures';
 import { Tools, type SnapshotRequest, type Tool } from './annotations/tools';
@@ -1109,6 +1111,8 @@ export class App {
         { label: t('ocrMenu'), keywords: 'OCR скан', icon: ScanText, action: () => void ocrDialog(this.viewer.current) },
         { label: t('cropMenu'), keywords: 'обрезка поля margins', icon: Crop, action: () => void cropDialog(this.viewer.current) },
         { label: t('readerWord'), icon: FileText, action: () => void exportWord() },
+        { label: t('ffFind'), keywords: 'бланк заполнить fill', icon: ScanText, action: () => void findFields(this.viewer.current) },
+        { label: t('pfTitle'), keywords: 'автозаполнение profile', icon: User, action: () => void profileDialog() },
         { section: t('secView'), label: t('pagedMode'), icon: BookOpen, action: () => this.togglePaged(), checked: this.viewer.paged },
         { label: t('fullScreenRead'), icon: Maximize2, action: () => this.setImmersive(true) },
         { id: 'night', label: t('nightMode'), icon: Moon, action: () => this.toggleNight(), checked: document.body.classList.contains('night') },
