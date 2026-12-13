@@ -1,5 +1,5 @@
 // Takes the screenshots for the report and joins them into one sheet (docs/reports/<stage>/sheet.png, ≤1400 px wide).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { DESKTOP, PHONE, freshLoad, launch, openFixture, withServer, writeFixture } from './lib.mjs';
 
 const dir = process.argv[2] || 'docs/reports/bugs-1';
@@ -28,6 +28,7 @@ await withServer(async () => {
     await page.locator('#toolbar button[data-group="shapes"]').click();
     await snap('tool', 'инструмент «Прямоугольник»');
     await page.locator('#topbar button[aria-label="Ещё"]').first().click();
+    if (prof.isMobile) await page.locator('.menu .menu-item', { hasText: 'Справка и настройки' }).click();
     await page.locator('.menu .menu-item', { hasText: 'О программе' }).click();
     await snap('about', 'диалог «О программе» (с журналом ошибок)');
     await browser.close();
@@ -36,9 +37,8 @@ await withServer(async () => {
   const html = `<body style="margin:0;background:#fff;font:12px sans-serif;width:1400px"><div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px">${shots
     .map((s) => `<figure style="margin:0;width:${s.wide ? 330 : 160}px"><img style="width:100%;border:1px solid #ccc" src="data:image/png;base64,${b64(s.f)}"><figcaption>${s.label}</figcaption></figure>`)
     .join('')}</div></body>`;
-  writeFileSync('/tmp/sheet.html', html);
   const { browser, page } = await launch({ viewport: { width: 1400, height: 600 }, deviceScaleFactor: 1 });
-  await page.goto('file:///tmp/sheet.html');
+  await page.setContent(html);
   await page.screenshot({ path: `${dir}/sheet.png`, fullPage: true });
   await browser.close();
 });
