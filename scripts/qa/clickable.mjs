@@ -22,7 +22,7 @@ const ALL_PROFILES = [
   { ...PHONE, name: 'phone 390 + system bars', insets: INSETS },
   { ...DESKTOP, name: 'desktop 1280', insets: null },
 ];
-const PROFILES = ONLY ? ALL_PROFILES.filter((p) => p.name.includes(ONLY)) : ALL_PROFILES;
+const PROFILES = ONLY ? ALL_PROFILES.filter((p) => args.includes('--exact') ? p.name === ONLY : p.name.includes(ONLY)) : ALL_PROFILES;
 if (!PROFILES.length) throw new Error('No matching QA profile');
 
 /** Runs in the page: lists the pressable elements of the topmost layer and checks each. */
@@ -117,13 +117,13 @@ async function run() {
     const load = async () => {
       await freshLoad(page);
       if (profile.insets) await page.addStyleTag({ content: `:root{--safe-top:${profile.insets.top}px !important;--safe-bottom:${profile.insets.bottom}px !important}` });
-      await page.waitForTimeout(500);
+      await page.waitForSelector('#welcome button');
     };
     const withDoc = async () => {
       for (let attempt = 0; ; attempt++) {
         try {
           await load();
-          await openFixture(page, path);
+          await openFixture(page, path, 180);
           return;
         } catch (e) {
           if (attempt >= 2) throw e;
@@ -190,23 +190,27 @@ async function run() {
     await sweep('документ', withDoc);
 
     // ---- 3. the "⋮" menu and every dialog it opens
-    const openMore = async () => {
-      await withDoc();
+    const openMore = async (reuse = false) => {
+      if (!reuse) await withDoc();
       await page.locator('button[title="Ещё"], button[aria-label="Ещё"]').first().click();
       await page.waitForSelector('.menu');
     };
     await openMore();
     await sweep('меню «⋮»', openMore);
     // Restore the popup after pressing its items and expose nested actions.
-    const expandMore = async () => {
-      await openMore();
+    const expandMore = async (reuse = false) => {
+      await openMore(reuse);
       await page.evaluate(() => document.querySelectorAll('.menu [aria-expanded="false"]').forEach((el) => el.click()));
     };
     await expandMore();
     if (await page.locator('.menu-sub').count()) await audit('раскрытое меню');
     const menuLabels = await page.evaluate(() => [...document.querySelectorAll('.menu .menu-item')].map((b) => b.textContent.trim()));
+    // During a layout audit we can dismiss a read-only dialog and reopen
+    // the same menu. Reload after any action that changed the document or mode.
+    let reuse = false;
     for (let i = 0; i < menuLabels.length; i++) {
-      await expandMore();
+      if (i) await expandMore(reuse);
+      reuse = false;
       const label = menuLabels[i];
       // Items that only toggle a mode or open an outside page leave no dialog behind; those that do are audited.
       const action = page.locator('.menu .menu-item').nth(i);
@@ -220,6 +224,11 @@ async function run() {
           await page.waitForTimeout(350);
         };
         await sweep(`диалог «${label.slice(0, 28)}»`, reopen);
+        if (QUICK) {
+          await page.keyboard.press('Escape');
+          reuse = await page.evaluate(() => !document.querySelector('.modal-backdrop, #organizer, .menu') &&
+            !!document.querySelector('#moreActions')?.getClientRects().length && !!document.querySelector('.pageCanvas'));
+        }
       }
     }
 
@@ -227,7 +236,10 @@ async function run() {
     await withDoc();
     const toolButtons = await page.evaluate(() => [...document.querySelectorAll('#toolbar button')].filter((b) => b.getClientRects().length).map((b) => (b.getAttribute('aria-label') || b.title || b.textContent).trim()));
     for (const [i, label] of toolButtons.entries()) {
-      await withDoc();
+      if (QUICK) {
+        await settle();
+        if (await page.locator('.modal-backdrop, #organizer, .menu').count()) await withDoc();
+      } else await withDoc();
       const btn = page.locator('#toolbar button').filter({ visible: true }).nth(i);
       await btn.scrollIntoViewIfNeeded().catch(() => {});
       await btn.click().catch(() => {});

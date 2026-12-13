@@ -51,12 +51,6 @@ async function run() {
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|net::/.test(m.text()) && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('dialog', (d) => void d.accept().catch(() => {}));
-  const downloads = [];
-  page.on('download', async (d) => {
-    const p = join(fx.dir, `dl-${downloads.length}-${d.suggestedFilename()}`);
-    await d.saveAs(p);
-    downloads.push(p);
-  });
   await ctx.addInitScript(() => {
     window.__printed = 0;
     window.print = () => void window.__printed++;
@@ -162,17 +156,17 @@ async function run() {
     return `${Math.round(w0)} → ${Math.round(w1)} px`;
   });
 
-  await step('Масштаб: двойное нажатие', async () => {
+  if (profile.hasTouch) await step('Масштаб: двойное нажатие', async () => {
     const w0 = (await pageBox()).width;
     const b = await pageBox();
-    await page.touchscreen?.tap?.(b.x + 100, b.y + 300);
+    await page.touchscreen.tap(b.x + 100, b.y + 300);
     await page.waitForTimeout(80);
-    await page.touchscreen?.tap?.(b.x + 100, b.y + 300);
+    await page.touchscreen.tap(b.x + 100, b.y + 300);
     await page.waitForTimeout(600);
     const w1 = (await pageBox()).width;
     await page.keyboard.press('Control+0');
     await page.waitForTimeout(300);
-    expect(w1 !== w0 || !profile.hasTouch, `ширина не изменилась (${w0})`);
+    expect(w1 !== w0, `ширина не изменилась (${w0})`);
     return `${Math.round(w0)} → ${Math.round(w1)} px`;
   });
 
@@ -205,10 +199,17 @@ async function run() {
   });
 
   // ---- annotation tools: each one puts a new annotation into the document
+  const markLine = async (text) => {
+    const line = page.locator('.page').first().locator('.textLayer span', { hasText: text }).first();
+    const box = await line.boundingBox();
+    const bounds = await pageBox();
+    const x = box.x - bounds.x, y = box.y + box.height * .5 - bounds.y;
+    await drag(x + 2, y, x + box.width - 2, y);
+  };
   const toolSteps = [
-    ['Выделить цветом', async () => { await group('markup'); await drag(40, 82, 230, 82); }, 'highlight'],
-    ['Подчеркнуть', async () => { await toolMenu('markup', 'Подчеркн'); await drag(40, 107, 130, 107); }, 'underline'],
-    ['Зачеркнуть', async () => { await toolMenu('markup', 'Зачерк'); await drag(40, 44, 200, 44); }, 'strike'],
+    ['Выделить цветом', async () => { await group('markup'); await markLine('quick'); }, 'highlight'],
+    ['Подчеркнуть', async () => { await toolMenu('markup', 'Подчеркн'); await markLine('Secret'); }, 'underline'],
+    ['Зачеркнуть', async () => { await toolMenu('markup', 'Зачерк'); await markLine('Quality'); }, 'strike'],
     ['Карандаш', async () => { await group('draw'); await drag(60, 300, 200, 340); }, 'ink'],
     ['Маркер', async () => { await toolMenu('draw', 'Маркер'); await drag(60, 360, 200, 380); }, 'ink'],
     ['Прямоугольник', async () => { await group('shapes'); await drag(60, 400, 140, 450); }, 'rect'],
@@ -222,7 +223,7 @@ async function run() {
       const before = (await model()).types;
       await act();
       const m = await addTypes(before);
-      expect(m.types.some((t) => t === type || (type === 'ink' && /ink|pen|marker|draw/.test(t))) || m.types.length > before.length, `ждали «${type}», есть ${m.types.join(',')}`);
+      expect(m.types.slice(before.length).some((t) => t === type || (type === 'ink' && /ink|pen|marker|draw/.test(t))), `ждали «${type}», есть ${m.types.join(',')}`);
       return `всего пометок: ${m.types.length}`;
     });
   }
@@ -275,14 +276,8 @@ async function run() {
     const before = (await model()).types;
     await group('insert');
     await menuClick(page, { hasText: /Штамп/ });
-    await page.waitForTimeout(400);
-    // The stamp dialog: take the first stamp.
-    const dlg = page.locator('.modal');
-    if (await dlg.count()) {
-      await dlg.locator('button:not(.btn-primary):not([title="Закрыть"])').first().click().catch(() => {});
-      if (await page.locator('.modal').count()) await page.locator('.modal .btn-primary').first().click().catch(() => {});
-    }
-    await page.waitForTimeout(300);
+    await page.locator('.modal .stamp-option').first().click();
+    await page.waitForSelector('body.placing');
     await tapPage(200, 380);
     await addTypes(before, 'stamp');
   });
@@ -297,7 +292,7 @@ async function run() {
     if (await gallery.count()) await gallery.first().click();
     const fc = await ch;
     await fc.setFiles({ name: 'p.png', mimeType: 'image/png', buffer: PNG });
-    await page.waitForTimeout(600);
+    await page.waitForSelector('body.placing');
     await tapPage(250, 440);
     await addTypes(before, 'image');
   });
@@ -315,7 +310,7 @@ async function run() {
       await menuClick(page, { hasText: label });
       await page.waitForTimeout(300);
       const b = await pageBox();
-      await page.mouse.click(b.x + 250 + 35 * k++, b.y + 160);
+      await page.mouse.click(b.x + b.width * .7 + 35 * k++, b.y + (profile.hasTouch ? 160 : 300));
       await page.waitForTimeout(400);
       log.push(`${Math.round(b.y)}:${(await model()).types.length}`);
     }
@@ -330,7 +325,7 @@ async function run() {
     await page.locator('.sig-tabs button[data-mode="type"]').click();
     await page.locator('.modal input').first().fill('Иван Иванов');
     await page.locator('.modal .btn-primary').first().click();
-    await page.waitForTimeout(400);
+    await page.waitForSelector('body.placing');
     await tapPage(200, 300);
     await addTypes(before, 'image');
   });
@@ -427,8 +422,7 @@ async function run() {
     await page.evaluate(() => document.body.classList.remove('immersive'));
   });
 
-  await step('Нажатие по странице прячет и возвращает панели (касание)', async () => {
-    if (!profile.hasTouch) return 'только на телефоне (на компьютере щелчок выделяет текст)';
+  if (profile.hasTouch) await step('Нажатие по странице прячет и возвращает панели (касание)', async () => {
     await closeAll();
     await group('select');
     await page.evaluate(() => getSelection()?.removeAllRanges());
@@ -472,13 +466,13 @@ async function run() {
 
   await step('Сохранить: файл скачивается и открывается, пометки на месте', async () => {
     const m = await model();
-    const dl = page.waitForEvent('download', { timeout: 15000 });
-    dl.catch(() => {});
-    await page.locator('#topbar button.save-btn, #topbar button[aria-label="Сохранить"]').first().click();
-    await dl;
-    await page.waitForTimeout(800);
-    expect(downloads.length >= 1, 'файл не скачан');
-    const bytes = readFileSync(downloads.at(-1));
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000 }),
+      page.locator('#topbar button.save-btn, #topbar button[aria-label="Сохранить"]').first().click(),
+    ]);
+    const path = join(fx.dir, 'saved-' + download.suggestedFilename());
+    await download.saveAs(path);
+    const bytes = readFileSync(path);
     const doc = await PDFDocument.load(bytes);
     const pages = doc.getPageCount();
     expect(pages === m.pages, `страниц в файле ${pages}, в приложении ${m.pages}`);
@@ -490,7 +484,7 @@ async function run() {
     expect(bytes.length > 3000, 'файл подозрительно мал');
     // Open the saved file again in a fresh page and look at the first page.
     await freshLoad(page);
-    await openFixture(page, downloads.at(-1));
+    await openFixture(page, path);
     const m2 = await model();
     expect(m2.pages === pages, `после повторного открытия ${m2.pages} стр.`);
     return `${pages} стр., аннотаций PDF: ${annots}, ${Math.round(bytes.length / 1024)} КБ`;
@@ -500,7 +494,7 @@ async function run() {
     // On a phone "Print" lives in the ⋮ menu; the top bar has it only on wide screens.
     if (await page.locator('#topbar button[title^="Печать"]').first().isVisible()) await page.locator('#topbar button[title^="Печать"]').first().click();
     else await moreMenu('Печать');
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.__printed > 0, null, { timeout: 20000 });
     const n = await page.evaluate(() => window.__printed);
     expect(n >= 1, 'window.print не вызван');
   });
@@ -541,7 +535,7 @@ async function run() {
       page.locator('#organizer button.org-btn', { hasText: /Из файла/ }).first().click(),
     ]);
     await chooser.setFiles(fx.path);
-    await page.waitForFunction(async () => (await import('/src/store.ts')).store.state.pages.length === 4, null, { timeout: 10000 });
+    await page.locator('#organizer .org-tile').nth(3).waitFor({ state: 'attached', timeout: 15000 });
     const n = (await model()).pages;
     expect(n === 4, `страниц ${n}`);
   });
