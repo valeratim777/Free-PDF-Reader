@@ -462,14 +462,19 @@ export class App {
 
   /** Files passed by the OS ("Open with…") or shared from another app. */
   private async handleLaunch(): Promise<void> {
-    void listenForSystemFiles((r) => void this.receiveSystemFiles(r)).catch((e) => console.warn('system files', e));
+    // A second OS open must not race a password prompt or the URI of the first file.
+    let pending = Promise.resolve();
+    const enqueue = (run: () => Promise<void>) => {
+      pending = pending.then(run).catch((e) => this.reportOpenError(e));
+      return pending;
+    };
+    void listenForSystemFiles((r) => enqueue(() => this.receiveSystemFiles(r))).catch((e) => console.warn('system files', e));
     const lq = (window as unknown as { launchQueue?: { setConsumer(cb: (p: { files: FileSystemFileHandle[] }) => void): void } }).launchQueue;
-    lq?.setConsumer(async (params) => {
-      if (!params.files?.length) return;
+    lq?.setConsumer((params) => enqueue(async () => {
+      if (!params.files?.length || !(await this.confirmDiscard())) return;
       const handle = params.files[0];
-      const file = await handle.getFile();
-      await this.openFile(file, handle);
-    });
+      await this.openFile(await handle.getFile(), handle);
+    }));
     const url = new URL(location.href);
     if (url.searchParams.has('shared')) {
       history.replaceState(null, '', url.pathname);

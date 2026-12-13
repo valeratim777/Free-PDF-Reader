@@ -244,7 +244,7 @@ export async function nativeReopen(uri: string): Promise<{ file: File; doc: Open
   return { file: await readNativeFile(r.file), doc: { uri: r.file.uri, writable: r.file.writable } };
 }
 
-export async function listenForSystemFiles(open: (r: SystemFiles) => void): Promise<void> {
+export async function listenForSystemFiles(open: (r: SystemFiles) => Promise<void>): Promise<void> {
   const desktop = desktopBridge();
   if (desktop) {
     const toFile = (f: DesktopFile) => new File([f.data.slice()], f.name, { type: 'application/pdf' });

@@ -51,6 +51,19 @@ describe('incoming queue (makeDrain)', () => {
     expect(got[0].doc).toEqual({ uri: 'content://x/a.pdf', writable: true });
   });
 
+  it('finishes opening the first document before handing over another writable URI', async () => {
+    const order: string[] = [];
+    const drain = makeDrain(queue([['first', 'second'].map(name => ({
+      files: [nf(name, { writable: true })], source: 'view' as const,
+    }))]), read, async ({ doc }) => {
+      order.push('start ' + doc?.uri);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      order.push('done ' + doc?.uri);
+    });
+    await drain();
+    expect(order).toEqual(['start content://x/first', 'done content://x/first', 'start content://x/second', 'done content://x/second']);
+  });
+
   it('shared files have no document to save back into', async () => {
     const got: Delivery[] = [];
     await makeDrain(queue([[{ files: [nf('a.pdf')], source: 'share' }]]), read, (d) => got.push(d))();

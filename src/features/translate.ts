@@ -5,6 +5,8 @@
 import { store } from '../store';
 import { getLang, t } from '../i18n';
 import { busy, dialog, downloadBlob, field, h, select, toast } from '../ui/dom';
+import { hiddenPages } from '../viewer/reflow';
+import { unturnInsets } from '../export/cropMath';
 import { rawTextContent } from '../text';
 import { pageInfo, pdfPage } from '../pages';
 import { ensureCssFont, measureLines } from '../fonts';
@@ -138,6 +140,7 @@ export async function translateDialog(current: number): Promise<void> {
       outputNote,
       engineField,
       engineNote,
+      hiddenPages().size > 0 && h('p.hint', {}, t('readerHidden')),
     ),
     actions: [
       { label: t('cancel'), value: false },
@@ -158,6 +161,9 @@ export async function translateDialog(current: number): Promise<void> {
     toast(t('translateSameLang'));
     return;
   }
+  const excluded = hiddenPages();
+  job.pages = job.pages.filter(i => !excluded.has(store.state.pages[i].id));
+  if (!job.pages.length) return toast(t('readerHidden'));
   await run(job);
 }
 
@@ -229,20 +235,31 @@ function errorText(e: unknown): string {
   return t('translateFailed', { msg: String((e as Error)?.message ?? e) });
 }
 
+/** Re-translate the original, retaining recognized text and respecting the visible bounds. */
+async function originalBlocks(page: DocPage) {
+  const ref = page.ocr ? page.ocrView ?? page.view : undefined;
+  const raw = await rawTextContent(ref ?? { src: page.src, index: page.index }) as {
+    items: TextItemIn[];
+    styles?: Record<string, TextStyleIn & { fontFamily?: string }>;
+  };
+  const styles = raw.styles ?? {};
+  return { styles, blocks: pageBlocks(raw.items, styles, pageInfo(page).view) };
+}
+
 /** A bit of the document's text, for telling its language. */
 async function sampleText(pages: number[]): Promise<string> {
   let s = '';
   for (const i of pages.slice(0, 5)) {
     const p = store.state.pages[i];
-    // Always the original text, also on pages translated before.
-    const raw = (await rawTextContent({ src: p.src, index: p.index })) as { items: TextItemIn[] };
-    s += ' ' + raw.items.map((it) => it.str ?? '').join(' ');
+    const { blocks } = await originalBlocks(p);
+    s += ' ' + blocks.map(b => b.text).join(' ');
     if (s.length > 1500) break;
   }
   return s.replace(/\s+/g, ' ').trim().slice(0, 2000);
 }
 
 async function run(job: Job): Promise<void> {
+  const initial = store.state;
   const ctrl = new AbortController();
   const signal = ctrl.signal;
   const prog = progressBox(() => ctrl.abort());
@@ -262,6 +279,7 @@ async function run(job: Job): Promise<void> {
       engine = googleEngine(from, job.to, httpGet);
     }
     for (const [k, i] of job.pages.entries()) {
+      if (store.state !== initial) return;
       prog.set(t('translatingPage', { n: k + 1, total: job.pages.length }), k / job.pages.length);
       results.push(await translatePage(i, engine, job.output === 'replace', signal));
     }
@@ -295,19 +313,14 @@ async function run(job: Job): Promise<void> {
     });
     if (!keep) return;
   }
+  if (store.state !== initial) return;
   if (job.output === 'replace') await applyOnPages(results, job.to);
   else saveText(results, job.to);
 }
 
 async function translatePage(index: number, engine: Engine, wantLook: boolean, signal: AbortSignal): Promise<PageResult> {
   const page = store.state.pages[index];
-  // The original text, also when the page was translated before (no translation of a translation).
-  const raw = (await rawTextContent({ src: page.src, index: page.index })) as {
-    items: TextItemIn[];
-    styles?: Record<string, TextStyleIn & { fontFamily?: string }>;
-  };
-  const styles = raw.styles ?? {};
-  const blocks = pageBlocks(raw.items, styles);
+  const { blocks, styles } = await originalBlocks(page);
   const todo = blocks.filter((b) => isTranslatable(b.text));
   const translated = todo.length ? await engine.translate(todo.map((b) => b.text), signal) : [];
   const byBlock = new Map(todo.map((b, i) => [b, translated[i] ?? null]));
@@ -439,7 +452,8 @@ async function applyOnPages(all: PageResult[], to: string): Promise<void> {
     const { buildPdf } = await import('../export/exporter');
     const pages = translatedIds.map((id) => {
       const p = store.page(id)!;
-      return { id, src: p.src, index: p.index, rot: 0 as const };
+      return { id, src: p.src, index: p.index, rot: 0 as const, ocr: p.ocr,
+        crop: p.crop ? unturnInsets(p.crop, p.rot) : undefined };
     });
     const bytes = await buildPdf(
       { state: { ...emptyState(), pages, anns: added }, sources: store.sources, primary: null, assets: store.assets, pageInfo: (p) => pageInfo(p) },
@@ -463,9 +477,10 @@ async function applyOnPages(all: PageResult[], to: string): Promise<void> {
     s.pages = s.pages.map((p) => {
       if (!pageIds.has(p.id)) return p;
       const { view: _old, ...rest } = p;
-      void _old;
       const k = translatedIds.indexOf(p.id);
-      return view && k >= 0 ? { ...rest, view: { src: view.id, index: k } } : rest;
+      const originalView = p.ocr ? p.ocrView ?? _old : undefined;
+      if (k < 0) return { ...rest, view: originalView ?? (p.crop ? _old : undefined) };
+      return { ...rest, ocrView: originalView, view: view ? { src: view.id, index: k } : originalView ?? (p.crop ? _old : undefined) };
     });
   });
   toast(t('translateDone', { n: count, p: translatedIds.length }), 'success', 8000);
@@ -516,6 +531,7 @@ export async function translateSelection(text: string): Promise<void> {
     } catch (e) {
       if (ctrl.signal.aborted) return;
       show(errorText(e));
+      if (useDevice) note.textContent = t('translateOnlineNote');
       online.hidden = !useDevice;
     } finally {
       engine?.dispose();

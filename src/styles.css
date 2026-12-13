@@ -2830,8 +2830,9 @@ body.immersive #app {
 }
 
 @media (max-width: 760px) {
+  body.presenting #app,
   body.immersive #app {
-    grid-template-rows: 0 1fr 0 0;
+    grid-template-rows: 0 1fr 0 0 0;
   }
 }
 
@@ -3016,7 +3017,7 @@ html[data-theme='dark'] body.eyecare #viewer {
 }
 
 @media (max-width: 760px) {
-  body.has-doc #phonebar {
+  body.has-doc:not(.presenting):not(.immersive) #phonebar {
     display: flex !important;
   }
 }
@@ -3128,7 +3129,7 @@ html[data-theme='dark'] body.eyecare #viewer {
 .library-directory .folder-active { border-color: var(--accent); background: var(--accent-soft); }
 .library .library-empty { color: var(--muted); text-align: center; margin: 16px 0; }
 @media (max-width: 600px) {
-  #welcome { padding: 16px 12px calc(16px + var(--safe-bottom)); }
+  #welcome { bottom: var(--safe-bottom); padding: 16px 12px; }
   .welcome-card.with-library { margin-top: 0; }
   .with-library .drop-zone { padding: 0; border: 0; background: transparent; }
   .with-library .drop-zone p { display: none; }

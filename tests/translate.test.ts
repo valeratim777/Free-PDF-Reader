@@ -385,3 +385,9 @@ describe('Google Translate', () => {
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
+
+it('excludes runs outside a crop and words straddling a crop edge before translation', () => {
+  const items = [run('SECRET', 1, 80), run('inside', 53, 80), run('clipped', 88, 80), run('bottom', 60, 2)];
+  const blocks = pageBlocks(items, {}, [50, 20, 100, 100]);
+  expect(blocks.map(b => b.text)).toEqual(['inside']);
+});

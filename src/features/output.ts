@@ -135,15 +135,24 @@ export async function exportImagesDialog(current: number): Promise<void> {
   }
 }
 
+async function readableText(index: number): Promise<string> {
+  const page = store.state.pages[index];
+  return page.crop ? (await pageParagraphs(page)).map(p => p.text).join('\n') : (await pageText(page)).text;
+}
+
 export async function exportText(): Promise<void> {
   if (!store.isOpen) return;
   busy(true);
   try {
     const parts: string[] = [];
+    const skip = hiddenPages();
+    if (skip.size) toast(t('readerHidden'));
     for (let i = 0; i < store.state.pages.length; i++) {
-      const pt = await pageText(store.state.pages[i]);
-      parts.push(`--- ${t('page')} ${i + 1} ---\n${pt.text.trim()}\n`);
+      if (skip.has(store.state.pages[i].id)) continue;
+      const text = await readableText(i);
+      if (text.trim()) parts.push(`--- ${t('page')} ${i + 1} ---\n${text.trim()}\n`);
     }
+    if (!parts.length) return toast(t('readerEmpty'));
     downloadBlob(new Blob([parts.join('\n')], { type: 'text/plain;charset=utf-8' }), suggestedName().replace(/\.pdf$/i, '.txt'));
   } finally {
     busy(false);
@@ -219,10 +228,12 @@ export function readAloud(viewer: Viewer, host: HTMLElement): void {
   };
   const speakPage = async () => {
     if (stopped) return;
+    const skip = hiddenPages();
+    while (page < store.state.pages.length && skip.has(store.state.pages[page].id)) page++;
     if (page >= store.state.pages.length) return stop();
     label.textContent = `${t('page')} ${page + 1}`;
     viewer.scrollToPage(page, { smooth: true });
-    const text = (await pageText(store.state.pages[page])).text.replace(/\s+/g, ' ').trim();
+    const text = (await readableText(page)).replace(/\s+/g, ' ').trim();
     if (!text) {
       page++;
       return speakPage();

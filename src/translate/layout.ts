@@ -102,7 +102,7 @@ function median(values: number[]): number {
   return s.length ? s[Math.floor(s.length / 2)] : 0;
 }
 
-function toRuns(items: TextItemIn[], styles: Record<string, TextStyleIn>): Map<QuarterTurn, Run[]> {
+function toRuns(items: TextItemIn[], styles: Record<string, TextStyleIn>, view?: number[]): Map<QuarterTurn, Run[]> {
   const out = new Map<QuarterTurn, Run[]>();
   items.forEach((it, order) => {
     const str = it.str;
@@ -124,6 +124,12 @@ function toRuns(items: TextItemIn[], styles: Record<string, TextStyleIn>): Map<Q
     const p = toFrame(rot, e, f);
     const asc = clamp(style.ascent || 0.8, 0.5, 1.15);
     const desc = clamp(style.descent || -0.2, -0.45, 0);
+    // A PDF CropBox hides text but does not remove its bytes. Exclude even
+    // partially clipped runs before any text is grouped or sent for translation.
+    if (view) {
+      const box = frameRect(rot, p.u, p.u + width, p.v + desc * size, p.v + asc * size);
+      if (box.x1 < view[0] || box.y1 < view[1] || box.x2 > view[2] || box.y2 > view[3]) return;
+    }
     const list = out.get(rot) ?? [];
     list.push({ u0: p.u, u1: p.u + width, base: p.v, top: p.v + asc * size, bottom: p.v + desc * size, size, str, font: it.fontName ?? '', order });
     out.set(rot, list);
@@ -373,9 +379,9 @@ function buildBlocks(entries: { line: TextLine; order: number }[], rot: QuarterT
 }
 
 /** Paragraphs of a page in reading order. */
-export function pageBlocks(items: TextItemIn[], styles: Record<string, TextStyleIn> = {}): TextBlock[] {
+export function pageBlocks(items: TextItemIn[], styles: Record<string, TextStyleIn> = {}, view?: number[]): TextBlock[] {
   const blocks: TextBlock[] = [];
-  for (const [rot, runs] of toRuns(items, styles)) blocks.push(...buildBlocks(buildLines(runs), rot));
+  for (const [rot, runs] of toRuns(items, styles, view)) blocks.push(...buildBlocks(buildLines(runs), rot));
   return blocks.sort((a, b) => a.order - b.order);
 }
 

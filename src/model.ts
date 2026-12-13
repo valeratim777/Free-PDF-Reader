@@ -124,6 +124,8 @@ export interface DocPage {
   view?: { src: string; index: number };
   /** scan-ocr: recognized text, written under the page as invisible text on save. */
   ocr?: OcrLayer;
+  /** Original OCR layer to translate from again after the displayed view is translated. */
+  ocrView?: { src: string; index: number };
   /** scan-ocr: margins cut off the page (fractions of the visual page, 0..0.9). */
   crop?: CropInsets;
 }

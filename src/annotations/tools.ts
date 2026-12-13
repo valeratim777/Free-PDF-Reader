@@ -898,9 +898,14 @@ export class Tools extends EventTarget {
             this.newNote(pv, p);
           }
         },
-        copy: () => {
-          void navigator.clipboard?.writeText(text).then(() => toast(t('copied')));
-          done();
+        copy: async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            if (window.getSelection()?.toString() === text) done();
+            toast(t('copied'));
+          } catch {
+            toast(t('copyDenied'), 'error');
+          }
         },
         find: () => {
           done();

@@ -42,7 +42,7 @@ export interface Delivery {
 export function makeDrain(
   takePending: () => Promise<{ batches: Batch[] }>,
   read: (f: NativeFile) => Promise<File>,
-  deliver: (d: Delivery) => void,
+  deliver: (d: Delivery) => unknown,
 ): () => Promise<void> {
   let draining = false;
   let again = false;
@@ -71,7 +71,7 @@ export function makeDrain(
               }
             }
             const one = list.length === 1 && b.files.length === 1 && b.source === 'view' ? b.files[0] : null;
-            deliver({ files: list, doc: one ? { uri: one.uri, writable: one.writable } : undefined, error, code });
+            await deliver({ files: list, doc: one ? { uri: one.uri, writable: one.writable } : undefined, error, code });
           }
         }
       } while (again);

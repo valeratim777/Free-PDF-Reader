@@ -129,7 +129,10 @@ async function saveNative(bytes: Uint8Array, asNew: boolean): Promise<'saved' | 
   } catch (e) {
     console.warn('save picker', e);
     const path = await saveToDocuments(blob, suggestedName());
-    if (path) toast(t('savedTo', { path }), 'success', 5000);
+    if (path) {
+      store.nativeDoc = null;
+      toast(t('savedTo', { path }), 'success', 5000);
+    }
     return path ? 'saved' : 'cancelled';
   }
   if (!r) return 'cancelled';
@@ -202,9 +205,8 @@ export async function share(): Promise<void> {
   if (!store.isOpen) return;
   busy(true, t('saving'));
   let file: File;
-  let bytes: Uint8Array;
   try {
-    bytes = await exportPdf();
+    const bytes = await exportPdf();
     file = new File([bytes.slice()], suggestedName(), { type: 'application/pdf' });
   } catch (e) {
     toast(t('errorSave', { msg: (e as Error).message }), 'error');
@@ -215,9 +217,7 @@ export async function share(): Promise<void> {
   try {
     if (isNativeApp()) await nativeShare(file, file.name);
     else await navigator.share({ files: [file], title: file.name });
-    void noteSaved(bytes, store.fileName);
-    store.dirty = false;
-    store.emit({ kind: 'doc' });
+    // Sending a copy to another app never writes back to the original document.
   } catch (e) {
     if ((e as Error).name !== 'AbortError') downloadBlob(file, file.name);
   }

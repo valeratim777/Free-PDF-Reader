@@ -237,7 +237,7 @@ export async function noteSaved(bytes: Uint8Array, name: string): Promise<void> 
     }
     const thumb = await thumbnail();
     await updateEntry(id, {
-      name, size: bytes.length, pages, openedAt: Date.now(), ...(uri ? { uri } : {}),
+      name, size: bytes.length, pages, openedAt: Date.now(), uri,
       ...(thumb ? { thumb } : {}),
     }, large && uri ? null : bytes);
     await prune();

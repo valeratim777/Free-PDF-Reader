@@ -22,8 +22,8 @@ function readingOrder(blocks: TextBlock[]): TextBlock[] {
   return groups.flatMap((column) => column.sort((a, b) => b.top - a.top || a.u0 - b.u0));
 }
 
-export function paragraphs(items: TextItemIn[], styles: Record<string, TextStyleIn> = {}): Paragraph[] {
-  const blocks = pageBlocks(items, styles);
+export function paragraphs(items: TextItemIn[], styles: Record<string, TextStyleIn> = {}, crop?: number[]): Paragraph[] {
+  const blocks = pageBlocks(items, styles, crop);
   const sizes = blocks.flatMap(b => b.lines.map(l => l.size)).sort((a, b) => a - b);
   const body = sizes[Math.floor((sizes.length - 1) / 2)];
   const isHeading = (b: TextBlock) => b.size >= 1.25 * body;
@@ -68,7 +68,7 @@ export async function pageParagraphs(page: DocPage): Promise<Paragraph[]> {
     const [, , , , x, y] = item.transform;
     return x >= x0 && x <= x1 && y >= y0 && y <= y1;
   });
-  const result = paragraphs(text as TextItemIn[], styles);
+  const result = paragraphs(text as TextItemIn[], styles, page.crop ? [x0, y0, x1, y1] : undefined);
   if (!result.length && !page.crop && page.ocr?.words.length) {
     return [{ text: page.ocr.words.map(word => word.t).join(' '), heading: false }];
   }

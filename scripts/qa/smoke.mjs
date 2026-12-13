@@ -417,6 +417,8 @@ async function run() {
     await moreMenu('Во весь экран');
     await page.waitForTimeout(400);
     const hidden = await page.evaluate(() => document.body.className);
+    expect(await page.locator('#phonebar').isHidden(), 'нижняя панель осталась на экране');
+    expect(await page.locator('#viewer').evaluate(el => el.clientHeight > innerHeight * .85), 'малая высота страницы');
     expect(/immers|full/.test(hidden), `класс body: «${hidden}»`);
     const b = await pageBox();
     await tap(b.x + 150, b.y + 400);
@@ -520,6 +522,15 @@ async function run() {
     await page.locator('#welcome button', { hasText: /Пустой PDF/ }).first().click();
     await page.waitForSelector('canvas');
     expect((await model()).pages === 1, 'пустой PDF не создан');
+  });
+
+  await step('Презентация заполняет экран без нижней панели', async () => {
+    await moreMenu('Режим презентации');
+    await page.waitForSelector('body.presenting');
+    expect(await page.locator('#phonebar').isHidden(), 'видна нижняя панель');
+    expect(await page.locator('#viewer').evaluate(el => el.clientHeight > innerHeight * .85), 'малая высота презентации');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('body:not(.presenting)');
   });
 
   await step('Вставка страниц из другого PDF', async () => {
