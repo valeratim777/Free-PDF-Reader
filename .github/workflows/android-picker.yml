@@ -2,8 +2,19 @@ name: Android PDF picker
 
 on:
   push:
-    branches: ['qa/android-picker-1401']
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package*.json'
+      - 'scripts/qa/android-picker.mjs'
+      - '.github/workflows/android-picker.yml'
   workflow_dispatch:
+    inputs:
+      upgrade_from:
+        description: 'Optional published version to upgrade from (e.g. 1.4.0). Leave empty for debug tests.'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,15 +40,29 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Fetch signed releases for an in-place upgrade
+        if: inputs.upgrade_from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.upgrade_from }}
+        run: |
+          [[ "$PREVIOUS" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          current=$(node -p "require('./package.json').version")
+          gh release download "v$PREVIOUS" -p "PDF-Reader-$PREVIOUS.apk" -O previous.apk
+          gh release download "v$current" -p "PDF-Reader-$current.apk" -O current.apk
       - run: npm run android
+        if: ${{ !inputs.upgrade_from }}
       - run: ./gradlew assembleDebug --no-daemon
+        if: ${{ !inputs.upgrade_from }}
         working-directory: android
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Tap Open PDF, cancel, reopen and read a file in Android
+      - name: Open a PDF through the Android system picker
+        env:
+          UPGRADE_FROM: ${{ inputs.upgrade_from }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 36

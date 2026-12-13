@@ -7,7 +7,8 @@ import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { DOMParser } from '@xmldom/xmldom';
 
 const app = 'io.github.valeratim777.pdfreader';
-const pkg = app + '.debug';
+const upgrade = process.env.UPGRADE_FROM;
+const pkg = upgrade ? app : app + '.debug';
 const file = 'qa' + Date.now().toString().slice(-6) + '.pdf';
 const out = 'release/android-picker';
 mkdirSync(out, { recursive: true });
@@ -150,23 +151,58 @@ async function selectFixture(nodes) {
   tapNode(row);
 }
 
-try {
-  const pdf = await PDFDocument.create();
-  const page = pdf.addPage([400, 600]);
-  page.drawRectangle({ x: 100, y: 200, width: 200, height: 200, color: rgb(0, 1, 0) });
-  page.drawText(file, { x: 40, y: 500, size: 24 });
-  save(file, await pdf.save());
-  adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
-  adb('push', out + '/' + file, '/sdcard/Download/' + file);
-  shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + file);
-  adb('logcat', '-c');
+// Production WebViews have debugging disabled. Use Android accessibility
+// bounds for the tap, then check the marker on the actual device display.
+function welcomeButton() {
+  const nodes = hierarchy().filter(node => node.getAttribute('package') === pkg);
+  const match = nodes.find(node => ['text', 'content-desc'].some(attr =>
+    /^(open pdf|открыть pdf)$/i.test(node.getAttribute(attr)?.trim())));
+  if (!match) annotate('notice', 'Looking for Open PDF in ' + nodes.length + ' accessibility nodes');
+  return match;
+}
+
+function visibleMarker() {
+  const screen = adb('exec-out', 'screencap');
+  const width = screen.readUInt32LE(0);
+  const height = screen.readUInt32LE(4);
+  // Emulator RGBA/RGBX. The header length depends on the Android version.
+  const start = screen.length - width * height * 4;
+  if (start < 12 || start > 32) throw new Error('Unsupported device screenshot format');
+  let green = 0;
+  for (let i = start; i < screen.length; i += 4) {
+    if (screen[i] < 30 && screen[i+1] > 220 && screen[i+2] < 30) green++;
+  }
+  return green > width * height * 0.01;
+}
+
+function launch() {
   console.log(shell('am', 'start', '-W', '-n', pkg + '/' + app + '.MainActivity'));
+}
+
+async function checkUpgrade() {
+  adb('install', 'previous.apk');
+  launch();
+  await waitFor('installed reader ' + upgrade, welcomeButton);
+  screenshot('previous');
+  adb('install', '-r', 'current.apk');
+  launch();
+  const button = await waitFor('upgraded reader', welcomeButton);
+  screenshot('upgraded');
+  tapNode(button);
+  const nodes = await waitFor('Android DocumentsUI after upgrade', picker);
+  screenshot('upgraded-picker');
+  await selectFixture(nodes);
+  await waitFor('file name in upgraded reader', () => hierarchy().some(node =>
+    node.getAttribute('package') === pkg && node.getAttribute('text') === file));
+  await waitFor('green marker in signed app', visibleMarker);
+  screenshot('upgraded-rendered');
+}
+
+async function checkDebug() {
+  adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
+  launch();
   const pid = shell('pidof', pkg);
   adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
-
-  const android = shell('getprop', 'ro.build.version.release');
-  const api = shell('getprop', 'ro.build.version.sdk');
-  annotate('notice', 'Android ' + android + ' API ' + api);
   await openPicker('welcome', '#welcome .drop-zone button');
   shell('input', 'keyevent', 'KEYCODE_BACK');
   await openPicker('toolbar', '#topbar .bar-left button:not(.doc-only)');
@@ -180,12 +216,34 @@ try {
     return state?.name === file && r < 30 && g > 220 && b < 30 && a === 255;
   });
   screenshot('4-rendered');
-  annotate('notice', 'PASS Android ' + android + ' API ' + api + ' — welcome, toolbar, menu, cancellation, file and green marker verified');
+}
+
+try {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([400, 600]);
+  page.drawRectangle({ x: 100, y: 200, width: 200, height: 200, color: rgb(0, 1, 0) });
+  page.drawText(file, { x: 40, y: 500, size: 24 });
+  save(file, await pdf.save());
+  adb('push', out + '/' + file, '/sdcard/Download/' + file);
+  shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + file);
+  adb('logcat', '-c');
+  const android = shell('getprop', 'ro.build.version.release');
+  const api = shell('getprop', 'ro.build.version.sdk');
+  annotate('notice', 'Android ' + android + ' API ' + api);
+  if (upgrade) await checkUpgrade();
+  else await checkDebug();
+  annotate('notice', 'PASS Android ' + android + ' API ' + api +
+    (upgrade ? ' — signed upgrade from ' + upgrade : ' — welcome, toolbar, menu, cancellation') +
+    ', file and green marker verified');
 } catch (error) {
   try { screenshot('failure'); } catch {}
   try { hierarchy(); } catch {}
   let state = null;
-  try { state = await webView(); } catch {}
+  if (upgrade) {
+    try { state = hierarchy().slice(0, 40).map(n => n.getAttribute('text') || n.getAttribute('content-desc')).filter(Boolean); } catch {}
+  } else {
+    try { state = await webView(); } catch {}
+  }
   let focus = '';
   try { focus = shell('dumpsys', 'window').split('\n').find(line => line.includes('mCurrentFocus=')); } catch {}
   annotate('error', [error.message, error.cause?.message, focus, JSON.stringify(state)].filter(Boolean).join(' | '));
@@ -193,5 +251,7 @@ try {
 } finally {
   try { save('logcat.txt', adb('logcat', '-d', '-v', 'threadtime')); } catch {}
   try { save('webview-provider.txt', shell('dumpsys', 'webviewupdate')); } catch {}
-  try { adb('forward', '--remove', 'tcp:9222'); } catch {}
+  if (!upgrade) {
+    try { adb('forward', '--remove', 'tcp:9222'); } catch {}
+  }
 }
