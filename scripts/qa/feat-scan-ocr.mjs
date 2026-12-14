@@ -164,6 +164,27 @@ await withServer(async () => {
     await page.locator('.scan-item .scan-tools button').first().click();
     await page.locator('.scan-corner').first().waitFor();
     await snap('scan-edges', 'сканер: края листа, углы можно двигать');
+    // Finish the camera workflow with a synthetic photograph. Catch extra
+    // words as well as missing words after edge correction and filtering.
+    const accept = () => page.locator('.modal-footer .btn-primary').last().click();
+    await accept();
+    await page.locator('.scan-corner').first().waitFor({ state: 'detached' });
+    await page.locator('.ocr-enhance input').check();
+    await accept();
+    await page.locator('.ocr-langs').waitFor();
+    for (const label of await page.locator('.ocr-lang').all()) {
+      await label.locator('input').setChecked((await label.innerText()).includes('English'));
+    }
+    await accept();
+    await page.locator('.ocr-review').waitFor({ timeout: 90000 });
+    await accept();
+    await page.locator('.toast', { hasText: 'Распознано' }).waitFor();
+    const scanned = await page.evaluate(async () => {
+      const { store } = await import('/src/store.ts');
+      return store.state.pages[0].ocr?.words.map(w => w.t).join(' ');
+    });
+    assert.equal(scanned, Array.from({ length: 12 }, (_, i) => 'Sample scanned line ' + (i + 1)).join(' '));
+    log(`[${tag}] scanner to OCR: exact match on 12 lines`);
     log(`[${tag}] page errors: ${errors.length ? errors.join(' | ') : 'none'}`);
     await browser.close();
     assert.deepEqual(errors, []);
