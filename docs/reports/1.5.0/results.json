@@ -1,0 +1,325 @@
+{
+  "versionBefore": "1.4.1",
+  "versionAfter": "1.5.0",
+  "fixtures": "Synthetic, rendered locally in Chromium",
+  "series": [
+    {
+      "script": "ocr-accuracy.mjs",
+      "browser": "156.0.8078.79",
+      "cases": [
+        {
+          "name": "clean",
+          "chars": 120,
+          "reference": "Акт приёма документов от 14 марта 2025 года Принято три экземпляра по двенадцать листов. Замечаний по комплектности нет.",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 18,
+            "actual": "Акт приёма документов от 14 марта 2025 года Принято три экземпляра по двенадцать листов. Замечаний по комплектности нет."
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 18,
+            "actual": "Акт приёма документов от 14 марта 2025 года Принято три экземпляра по двенадцать листов. Замечаний по комплектности нет."
+          }
+        },
+        {
+          "name": "skew-right",
+          "chars": 160,
+          "reference": "Выписка из протокола общего собрания Участники утвердили расходы на ремонт крыши. Срок выполнения работ до конца сентября. Председатель правления Елена Соколова",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 21,
+            "actual": "Выписка из протокола общего собрания Участники утвердили расходы на ремонт крыши. Срок выполнения работ до конца сентября. Председатель правления Елена Соколова"
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 21,
+            "actual": "Выписка из протокола общего собрания Участники утвердили расходы на ремонт крыши. Срок выполнения работ до конца сентября. Председатель правления Елена Соколова"
+          }
+        },
+        {
+          "name": "skew-left",
+          "chars": 155,
+          "reference": "Delivery terms and conditions Please keep this receipt for your records. Returns are accepted within thirty days. Contact the supplier for further details.",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 23,
+            "actual": "Delivery terms and conditions Please keep this receipt for your records. Returns are accepted within thirty days. Contact the supplier for further details."
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 23,
+            "actual": "Delivery terms and conditions Please keep this receipt for your records. Returns are accepted within thirty days. Contact the supplier for further details."
+          }
+        },
+        {
+          "name": "shadow",
+          "chars": 162,
+          "reference": "Порядок рассмотрения обращений граждан Заявление подаётся лично или по почте. Ответ направляется по указанному адресу. Срок рассмотрения составляет тридцать дней.",
+          "before": {
+            "errors": 63,
+            "insertions": 0,
+            "deletions": 62,
+            "substitutions": 1,
+            "words": 17,
+            "actual": "я обращений граждан в\" о или по почте. ется по указанному адресу. о трения составляет тридцать дней."
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 20,
+            "actual": "Порядок рассмотрения обращений граждан Заявление подаётся лично или по почте. Ответ направляется по указанному адресу. Срок рассмотрения составляет тридцать дней."
+          }
+        },
+        {
+          "name": "faint-small",
+          "chars": 177,
+          "reference": "Приложение к договору аренды помещения Размер ежемесячной платы согласован сторонами. Счёт выставляется в первый рабочий день месяца. Изменения вступают в силу после подписания.",
+          "before": {
+            "errors": 54,
+            "insertions": 18,
+            "deletions": 20,
+            "substitutions": 16,
+            "words": 31,
+            "actual": "CR SC лож ‘ение к договору ape: ренды помещения аа азмер ежемесячной платы согласован сторонами. | Счёт выставляется в первый рабочий день месяца. CE | Изменени Le SE RA at SR"
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 23,
+            "actual": "Приложение к договору аренды помещения Размер ежемесячной платы согласован сторонами. Счёт выставляется в первый рабочий день месяца. Изменения вступают в силу после подписания."
+          }
+        },
+        {
+          "name": "noise",
+          "chars": 156,
+          "reference": "Квитанция об оплате коммунальных услуг Показания счётчиков переданы в срок. Задолженность за прошлый период отсутствует. Благодарим за своевременную оплату!",
+          "before": {
+            "errors": 25,
+            "insertions": 1,
+            "deletions": 10,
+            "substitutions": 14,
+            "words": 19,
+            "actual": "Квитанция об оплате коммунальных услуг Показания счётчиков переданы В.срок: Задолженность. за прошлый период отсутствует. Благодарим оплату! i —. ;"
+          },
+          "after": {
+            "errors": 1,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 1,
+            "words": 19,
+            "actual": "Квитанция об оплате коммунальных услуг Показания счётчиков переданы в срок. Задолженность за прошлый период отсутствует, Благодарим за своевременную оплату!"
+          }
+        },
+        {
+          "name": "ruled-form",
+          "chars": 104,
+          "reference": "Фамилия и имя: Кузнецова Анна Номер заявления: 486217 Место выдачи: город Казань Дата выдачи: 29.08.2024",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 15,
+            "actual": "Фамилия и имя: Кузнецова Анна Номер заявления: 486217 Место выдачи: город Казань Дата выдачи: 29.08.2024"
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 15,
+            "actual": "Фамилия и имя: Кузнецова Анна Номер заявления: 486217 Место выдачи: город Казань Дата выдачи: 29.08.2024"
+          }
+        },
+        {
+          "name": "numbers",
+          "chars": 105,
+          "reference": "Заказ № 801563 от 07.11.2025 ИНН 7701234567 КПП 770101001 Сумма 12 540,80 руб. Телефон +7 (000) 123-45-67",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 17,
+            "actual": "Заказ № 801563 от 07.11.2025 ИНН 7701234567 КПП 770101001 Сумма 12 540,80 руб. Телефон +7 (000) 123-45-67"
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 17,
+            "actual": "Заказ № 801563 от 07.11.2025 ИНН 7701234567 КПП 770101001 Сумма 12 540,80 руб. Телефон +7 (000) 123-45-67"
+          }
+        },
+        {
+          "name": "mixed",
+          "chars": 115,
+          "reference": "Служба доставки North Express Номер отправления AB-48290 Tracking status: In transit Ожидаемая дата доставки 18 мая",
+          "before": {
+            "errors": 2,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 2,
+            "words": 16,
+            "actual": "Служба доставки North Express Номер отправления АВ-48290 Tracking status: In transit Ожидаемая дата доставки 18 мая"
+          },
+          "after": {
+            "errors": 2,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 2,
+            "words": 16,
+            "actual": "Служба доставки North Express Номер отправления АВ-48290 Tracking status: In transit Ожидаемая дата доставки 18 мая"
+          }
+        },
+        {
+          "name": "blank",
+          "chars": 0,
+          "reference": "",
+          "before": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 0,
+            "actual": ""
+          },
+          "after": {
+            "errors": 0,
+            "insertions": 0,
+            "deletions": 0,
+            "substitutions": 0,
+            "words": 0,
+            "actual": ""
+          }
+        }
+      ]
+    },
+    {
+      "script": "ocr-validation.mjs",
+      "browser": "156.0.8078.79",
+      "cases": [
+        {
+          "name": "a4-fine-print",
+          "chars": 1002,
+          "sha256": "c3a631bc038541a3cd8a077687c4737c739e68634c3e0f458c71684820d50f9c",
+          "reference": "Reading room regulations Visitors may request up to six volumes at a time. Please enter the catalogue number of each volume on a separate line and sign the form at the bottom of the page. A member of staff will bring the books to the collection desk. Material from the special collections must remain in the reading room. Use the foam supports provided at your table and keep loose sheets in their original order. Ask a librarian before unfolding maps or handling damaged pages. Pencils, laptops and cameras are permitted. Please switch off the flash and silence all electronic devices. Food and drinks may be left in the lockers by the entrance. To reserve an item for the following morning, place a blue slip inside the front cover and return it to the desk before closing. Unclaimed items will be returned to storage after three working days. The last request for material from storage is accepted at 16:30 on weekdays and at 13:15 on Saturdays. The library is closed on Sundays and public holidays.",
+          "before": {
+            "errors": 0,
+            "words": 174,
+            "actual": "Reading room regulations Visitors may request up to six volumes at a time. Please enter the catalogue number of each volume on a separate line and sign the form at the bottom of the page. A member of staff will bring the books to the collection desk. Material from the special collections must remain in the reading room. Use the foam supports provided at your table and keep loose sheets in their original order. Ask a librarian before unfolding maps or handling damaged pages. Pencils, laptops and cameras are permitted. Please switch off the flash and silence all electronic devices. Food and drinks may be left in the lockers by the entrance. To reserve an item for the following morning, place a blue slip inside the front cover and return it to the desk before closing. Unclaimed items will be returned to storage after three working days. The last request for material from storage is accepted at 16:30 on weekdays and at 13:15 on Saturdays. The library is closed on Sundays and public holidays."
+          },
+          "after": {
+            "errors": 0,
+            "words": 174,
+            "actual": "Reading room regulations Visitors may request up to six volumes at a time. Please enter the catalogue number of each volume on a separate line and sign the form at the bottom of the page. A member of staff will bring the books to the collection desk. Material from the special collections must remain in the reading room. Use the foam supports provided at your table and keep loose sheets in their original order. Ask a librarian before unfolding maps or handling damaged pages. Pencils, laptops and cameras are permitted. Please switch off the flash and silence all electronic devices. Food and drinks may be left in the lockers by the entrance. To reserve an item for the following morning, place a blue slip inside the front cover and return it to the desk before closing. Unclaimed items will be returned to storage after three working days. The last request for material from storage is accepted at 16:30 on weekdays and at 13:15 on Saturdays. The library is closed on Sundays and public holidays."
+          }
+        },
+        {
+          "name": "a4-jpeg",
+          "chars": 660,
+          "sha256": "e9aa1251e4f1c303782dcbf2d9253da152c824f6e0557c3955e742d782fab35d",
+          "reference": "Информационное письмо С первого июля меняется расписание пригородных поездов. Утренний рейс до станции Лесная будет отправляться в 07:45 с третьего пути. Время в пути составит сорок две минуты. По просьбам жителей в выходные дни вводится дополнительная остановка у городского парка. Вечерние поезда проследуют по прежнему маршруту без изменений. Билеты, купленные заранее, действительны до конца месяца. Для возврата средств обратитесь в кассу вокзала с паспортом и распечатанной маршрутной квитанцией. Справочное бюро работает ежедневно с восьми утра до девяти вечера. Обновлённое расписание размещено у главного входа и в зале ожидания. Администрация вокзала",
+          "before": {
+            "errors": 0,
+            "words": 90,
+            "actual": "Информационное письмо С первого июля меняется расписание пригородных поездов. Утренний рейс до станции Лесная будет отправляться в 07:45 с третьего пути. Время в пути составит сорок две минуты. По просьбам жителей в выходные дни вводится дополнительная остановка у городского парка. Вечерние поезда проследуют по прежнему маршруту без изменений. Билеты, купленные заранее, действительны до конца месяца. Для возврата средств обратитесь в кассу вокзала с паспортом и распечатанной маршрутной квитанцией. Справочное бюро работает ежедневно с восьми утра до девяти вечера. Обновлённое расписание размещено у главного входа и в зале ожидания. Администрация вокзала"
+          },
+          "after": {
+            "errors": 0,
+            "words": 90,
+            "actual": "Информационное письмо С первого июля меняется расписание пригородных поездов. Утренний рейс до станции Лесная будет отправляться в 07:45 с третьего пути. Время в пути составит сорок две минуты. По просьбам жителей в выходные дни вводится дополнительная остановка у городского парка. Вечерние поезда проследуют по прежнему маршруту без изменений. Билеты, купленные заранее, действительны до конца месяца. Для возврата средств обратитесь в кассу вокзала с паспортом и распечатанной маршрутной квитанцией. Справочное бюро работает ежедневно с восьми утра до девяти вечера. Обновлённое расписание размещено у главного входа и в зале ожидания. Администрация вокзала"
+          }
+        },
+        {
+          "name": "photo-shadow",
+          "chars": 382,
+          "sha256": "ac71999eabdc292a617aae916b3973fd0a32aeff5750ef60c73d1b81b07bee6e",
+          "reference": "Памятка участнику экспедиции Сбор группы у северных ворот музея в субботу в 09:20. До начала экскурсии нужно получить карту местности и проверить содержимое рюкзака. Возьмите с собой запас воды, лёгкую куртку и удобную обувь. После дождя тропа у ручья может быть скользкой. На обратном пути запланирована остановка у смотровой площадки. Возвращение в город около шести часов вечера.",
+          "before": {
+            "errors": 107,
+            "words": 55,
+            "actual": "fe тка участнику экспедиции {i уппь у северных ворот музея в субботу в 09:20. До начала и нужно получить карту местности и проверить содержимое запас воды, лёгкую куртку и удобную обувь. После ' ручья может быть скользкой. ‘и зап ганирована остановка у смотровой площадки. ород около шести часов вечера. a Зе Bes CE BE i"
+          },
+          "after": {
+            "errors": 0,
+            "words": 57,
+            "actual": "Памятка участнику экспедиции Сбор группы у северных ворот музея в субботу в 09:20. До начала экскурсии нужно получить карту местности и проверить содержимое рюкзака. Возьмите с собой запас воды, лёгкую куртку и удобную обувь. После дождя тропа у ручья может быть скользкой. На обратном пути запланирована остановка у смотровой площадки. Возвращение в город около шести часов вечера."
+          }
+        },
+        {
+          "name": "dark-screen",
+          "chars": 190,
+          "sha256": "c8bb090f520b4226f0573c44edcc54b99a8b608660bacf57d5a38e4206f7b457",
+          "reference": "Project notes The draft is ready for review. Please check the captions on pages 12 and 19 before sending the revised file to the editor. Next meeting: Thursday, 14:30 Room B-24, second floor",
+          "before": {
+            "errors": 0,
+            "words": 33,
+            "actual": "Project notes The draft is ready for review. Please check the captions on pages 12 and 19 before sending the revised file to the editor. Next meeting: Thursday, 14:30 Room B-24, second floor"
+          },
+          "after": {
+            "errors": 0,
+            "words": 33,
+            "actual": "Project notes The draft is ready for review. Please check the captions on pages 12 and 19 before sending the revised file to the editor. Next meeting: Thursday, 14:30 Room B-24, second floor"
+          }
+        },
+        {
+          "name": "blank-noise",
+          "chars": 0,
+          "sha256": "0254fe53662e1c4dc05e8de428b665113ac9443dbab95ecd2fb3d3674e4df25f",
+          "reference": "",
+          "before": {
+            "errors": 511,
+            "words": 245,
+            "actual": "О a о О о . о о о os о о о О О о о О о О о о О о о ое о | о a о do о a О О О О О О о О о о a О О О о о О о О = о О О о О a a = Ee О о О О О О о О О О о о О о о О о о О о О О О о о О о oc О О О О о О | О О о О О о : О О о a es = О О Ce oo о Le о о о О =. о О о о о О О | О О о О О О О О О О О о о о a - = о О О О о О о о О we О О о О О о О ПО о О a О о о о О о о о о о О О О о о О О о о о О О о eo О о о о Eo en Ga о О) О О о О О о о о о о о О О Lois п О о ee - О О о О о о о О о . о О о О о a oe = О О о о о о о"
+          },
+          "after": {
+            "errors": 0,
+            "words": 0,
+            "actual": ""
+          }
+        },
+        {
+          "name": "spanish-letter",
+          "chars": 394,
+          "sha256": "c99e4ccb5f32f21fd336bea65550f3a7bc5dd4c7746e2cc7f96490cc96fc902d",
+          "reference": "Información para las familias ¿Cuándo empieza la inscripción? El próximo miércoles se abrirá el plazo para el curso de español. Las clases serán por la mañana, de lunes a viernes. Cada niño recibirá una guía de lectura y un cuaderno de prácticas. La biblioteca también ofrecerá un taller de música y poesía. Para más información, escriba a la dirección del centro. ¡Gracias por su colaboración!",
+          "before": {
+            "errors": 0,
+            "words": 65,
+            "actual": "Información para las familias ¿Cuándo empieza la inscripción? El próximo miércoles se abrirá el plazo para el curso de español. Las clases serán por la mañana, de lunes a viernes. Cada niño recibirá una guía de lectura y un cuaderno de prácticas. La biblioteca también ofrecerá un taller de música y poesía. Para más información, escriba a la dirección del centro. ¡Gracias por su colaboración!"
+          },
+          "after": {
+            "errors": 0,
+            "words": 65,
+            "actual": "Información para las familias ¿Cuándo empieza la inscripción? El próximo miércoles se abrirá el plazo para el curso de español. Las clases serán por la mañana, de lunes a viernes. Cada niño recibirá una guía de lectura y un cuaderno de prácticas. La biblioteca también ofrecerá un taller de música y poesía. Para más información, escriba a la dirección del centro. ¡Gracias por su colaboración!"
+          }
+        }
+      ]
+    }
+  ]
+}
