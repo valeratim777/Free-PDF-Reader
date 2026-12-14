@@ -1,0 +1,43 @@
+name: Desktop OCR
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/ocr-quality-150]
+    paths:
+      - 'electron/**'
+      - 'src/features/ocr*.ts'
+      - 'src/features/scan.ts'
+      - 'scripts/qa/electron-ocr.mjs'
+      - '.github/workflows/electron-ocr.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - if: runner.os == 'Windows'
+        run: node scripts/qa/electron-ocr.mjs
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/qa/electron-ocr.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-ocr-${{ matrix.os }}
+          path: release/electron-ocr
+          retention-days: 7
+          if-no-files-found: warn
