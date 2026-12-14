@@ -1,4 +1,4 @@
-# Publishes the app to GitHub Pages on every push to main.
+# Publishes the app on pushes to main when the repository has a Pages site.
 # One-time setup: repository Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
@@ -18,6 +18,9 @@ concurrency:
 
 jobs:
   build:
+    # CI still builds every push. Skip only automatic publication for a disabled
+    # site. Manual dispatch remains available for setup and diagnostics.
+    if: github.event_name == 'workflow_dispatch' || toJSON(github.event.repository.has_pages) != 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
