@@ -258,6 +258,20 @@ async function run() {
     await addTypes(before, 'text');
   });
 
+  if (profile === DESKTOP) await step('Переход по номеру и индикатору в режиме изменения текста', async () => {
+    await group('edit');
+    const field = page.locator('#topbar .page-input');
+    await field.click();
+    await field.fill('2');
+    await field.press('Enter');
+    const badge = page.locator('#pageBadge.show', { hasText: /^2 / });
+    await badge.click({ timeout: 5000 });
+    await page.locator('.modal input').fill('1');
+    await page.locator('.modal-footer .btn-primary').click();
+    await page.waitForFunction(() => document.querySelector('#topbar .page-input').value === '1', null, { timeout: 5000 });
+    await closeAll();
+  });
+
   await step('Инструмент: Изменить текст страницы', async () => {
     const before = (await model()).types;
     await group('edit');

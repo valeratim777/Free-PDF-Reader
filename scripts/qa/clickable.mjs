@@ -26,7 +26,13 @@ const PROFILES = ONLY ? ALL_PROFILES.filter((p) => args.includes('--exact') ? p.
 if (!PROFILES.length) throw new Error('No matching QA profile');
 
 /** Runs in the page: lists the pressable elements of the topmost layer and checks each. */
-function auditInPage({ insets }) {
+async function auditInPage({ insets }) {
+  // The scroll badge stops accepting clicks on the first frame of its fade,
+  // while its computed opacity is still 1. Measure the settled state. Keep
+  // checking the badge normally when visible, even if something covers it.
+  const badge = document.querySelector('#pageBadge:not(.show)');
+  const fade = badge?.getAnimations().find(a => a.transitionProperty === 'opacity');
+  if (fade) await fade.finished.catch(() => {}); // scrolling can reverse a fade
   const scope = [...document.querySelectorAll('.modal-backdrop')].pop() || document.querySelector('.menu') || document.querySelector('#organizer') || document.body;
   const sel = 'button, a[href], input:not([type=hidden]), select, textarea, [role=menuitem], [role=menuitemcheckbox], [role=button], [role=tab], summary, label.btn';
   const vis = (el) => {
