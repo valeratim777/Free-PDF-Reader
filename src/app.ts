@@ -1058,11 +1058,11 @@ export class App {
   }
 
   /** Photos of paper pages → a new PDF. */
-  async scan(): Promise<void> {
+  async scan(fromPictures = false): Promise<void> {
     if (!(await this.confirmDiscard())) return;
     let scan: Awaited<ReturnType<typeof scanDocument>>;
     try {
-      scan = await scanDocument();
+      scan = await scanDocument(fromPictures);
     } catch (e) {
       this.reportOpenError(e);
       return;
@@ -1327,6 +1327,8 @@ export class App {
           quick(FilePlus, t('createBlank'), () => void this.newBlank()),
           quick(Images, t('imagesToPdf'), () => void this.imagesToPdf()),
           quick(Combine, t('mergePdfs'), () => void this.mergePdfs()),
+          h('button.ocr-from-photo', { type: 'button', onclick: () => void this.scan(true) },
+            icon(ScanText, 21), t('ocrFromPhoto')),
         ),
         session ? h('button.btn.restore-btn', { type: 'button', onclick: () => void this.restore() }, t('restoreSession', { name: session.fileName })) : null,
         recent.length || supportsFolders() ? this.recentList(recent) : null,

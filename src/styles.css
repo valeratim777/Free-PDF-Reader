@@ -902,6 +902,16 @@ body.dragging .drop-zone {
   cursor: pointer;
 }
 
+.quick-actions .ocr-from-photo {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 8px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .quick-actions button:hover {
   border-color: var(--accent);
   color: var(--accent);
@@ -3057,6 +3067,7 @@ html[data-theme='dark'] body.eyecare #viewer {
 .ocr-body .hint, .ocr-review .hint { margin: 0; line-height: 1.45; color: var(--muted); font-size: 13px; }
 .ocr-body .field { margin: 0; gap: 7px; }
 .ocr-body .field > span { font-weight: 600; color: var(--text); }
+.ocr-body .field .ocr-range-error { color: var(--danger); }
 .ocr-body .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ocr-body .seg button { min-height: 42px; }
 .ocr-langs { display: flex; flex-wrap: wrap; gap: 6px; }

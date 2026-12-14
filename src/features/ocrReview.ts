@@ -80,6 +80,7 @@ export async function reviewOcr(
     } catch { toast(t('copyDenied'), 'error'); }
   } }, icon(Copy, 16), t('ocrCopy'));
   let p = 0, index = 0, request = 0, from = 0;
+  let loading = false;
   let source: HTMLCanvasElement | null = null;
   let buttons: HTMLButtonElement[] = [];
   const release = () => { if (source) source.width = 0; source = null; };
@@ -149,17 +150,23 @@ export async function reviewOcr(
       buttons = layer.words.slice(from, from + 80).map((_, j) =>
         h('button', { type: 'button', onclick: () => void choose(pi, j + from) }));
       text.replaceChildren();
+      if (from) text.append(h('button', { type: 'button', 'aria-label': t('prevMatch'), onclick: () => void choose(pi, from - 1) }, '…'), ' ');
       buttons.forEach((button, j) => {
         updateButton(j + from);
         if (j && layer.words[j + from].line !== layer.words[j + from - 1].line) text.append(h('br'));
         text.append(button, ' ');
       });
+      if (from + buttons.length < layer.words.length) {
+        text.append(h('button', { type: 'button', 'aria-label': t('nextMatch'), onclick: () => void choose(pi, from + buttons.length) }, '…'));
+      }
     } else updateButton(old);
     updateButton(i);
     status();
     const current = buttons[i - from];
     text.scrollTop = current.offsetTop - (text.clientHeight - current.offsetHeight) / 2;
+    if (!changed && loading) return;
     if (changed || !source) {
+      loading = true;
       const id = ++request;
       release();
       preview.getContext('2d')!.clearRect(0, 0, preview.width, preview.height);
@@ -170,6 +177,8 @@ export async function reviewOcr(
       } catch {
         if (id === request) toast(t('ocrNoPreview'), 'error');
         return;
+      } finally {
+        if (id === request) loading = false;
       }
     }
     showOriginal(preview, source, page, layer.words[index]);

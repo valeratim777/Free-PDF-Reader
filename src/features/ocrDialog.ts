@@ -63,6 +63,8 @@ export async function ocrDialog(pageIndex: number, all = false): Promise<void> {
   const options = { scope: (all && total > 1 ? 'all' : 'this') as Scope };
   const enhance = h('input', { type: 'checkbox', checked: true });
   const range = h('input.ocr-range', { type: 'text', placeholder: '1–3, 5', 'aria-label': t('ocrRange'), hidden: true });
+  const rangeError = h('span.ocr-range-error', { role: 'alert', hidden: true }, t('cropRangeBad'));
+  range.oninput = () => { rangeError.hidden = true; };
   const langBox = h('div.ocr-langs', { role: 'group', 'aria-label': t('ocrLanguages') });
   const renderLangs = () =>
     langBox.replaceChildren(
@@ -96,6 +98,7 @@ export async function ocrDialog(pageIndex: number, all = false): Promise<void> {
             onclick: () => {
               options.scope = s;
               range.hidden = s !== 'range';
+              rangeError.hidden = true;
               renderSeg();
               if (!range.hidden) range.focus();
             },
@@ -113,7 +116,7 @@ export async function ocrDialog(pageIndex: number, all = false): Promise<void> {
       {},
       h('p.hint', {}, t('ocrHint')),
       h('div.field', {}, h('span', {}, t('ocrLanguages')), langBox),
-      h('div.field', {}, h('span', {}, t('ocrPages')), seg, range),
+      h('div.field', {}, h('span', {}, t('ocrPages')), seg, range, rangeError),
       h('label.ocr-enhance', {}, enhance, t('ocrEnhance')),
       store.state.pages[pageIndex]?.ocr && h('p.hint', {}, t('ocrExisting')),
       hidden.size > 0 && h('p.hint', {}, t('ocrProtected')),
@@ -127,7 +130,7 @@ export async function ocrDialog(pageIndex: number, all = false): Promise<void> {
         value: () => {
           if (options.scope === 'range' && !parseRange(range.value, total).length) {
             range.focus();
-            toast(t('cropRangeBad'), 'error');
+            rangeError.hidden = false;
             return undefined;
           }
           if (!langs.length) {

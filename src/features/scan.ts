@@ -145,7 +145,22 @@ async function editEdges(s: Shot): Promise<Quad | null | undefined> {
 }
 
 /** Asks for photos and returns the finished PDF, or null when cancelled. */
-export async function scanDocument(): Promise<{ bytes: Uint8Array; recognize: boolean } | null> {
+export async function scanDocument(fromPictures = false): Promise<{ bytes: Uint8Array; recognize: boolean } | null> {
+  if (fromPictures) {
+    // Preserve screenshot pixels, dark backgrounds and layout. The camera
+    // pipeline can otherwise detect a sheet edge inside a screenshot.
+    const files = await pickFiles('image/*', true);
+    if (!files.length) return null;
+    busy(true, t('scanWorking'));
+    try {
+      const images: Picture[] = [];
+      for (const file of files) images.push(await imageToAsset(file));
+      const { imagesToPdf } = await import('../export/exporter');
+      return { bytes: await imagesToPdf(images), recognize: true };
+    } finally {
+      busy(false);
+    }
+  }
   const shots = await toShots(await pickFiles('image/*', false, true));
   if (!shots.length) return null;
   let filter: Filter = 'document';
