@@ -132,6 +132,9 @@ export interface DocPage {
 
 /** One recognized word; the box is in fractions (0..1) of the visual page, top-left origin. */
 export interface OcrWord {
+  /** Engine score (0–100), used only to flag uncertain transcription. */
+  confidence?: number;
+  line?: number;
   t: string;
   x0: number;
   y0: number;

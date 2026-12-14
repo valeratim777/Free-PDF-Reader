@@ -145,10 +145,11 @@ async function editEdges(s: Shot): Promise<Quad | null | undefined> {
 }
 
 /** Asks for photos and returns the finished PDF, or null when cancelled. */
-export async function scanDocument(): Promise<Uint8Array | null> {
+export async function scanDocument(): Promise<{ bytes: Uint8Array; recognize: boolean } | null> {
   const shots = await toShots(await pickFiles('image/*', false, true));
   if (!shots.length) return null;
   let filter: Filter = 'document';
+  const recognize = h('input', { type: 'checkbox' });
   const grid = h('div.scan-grid');
   const render = () => {
     grid.replaceChildren(
@@ -240,6 +241,7 @@ export async function scanDocument(): Promise<Uint8Array | null> {
         h('button.btn', { type: 'button', onclick: () => void add(false) }, icon(ImagePlus, 18), t('scanFromGallery')),
       ),
       h('div.field', {}, h('span', {}, t('scanFilter')), filters),
+      h('label.ocr-enhance', {}, recognize, t('ocrScanAfter')),
     ),
     dismissValue: false,
     actions: [
@@ -253,7 +255,7 @@ export async function scanDocument(): Promise<Uint8Array | null> {
     const pages: (Picture & { pt: { w: number; h: number } })[] = [];
     for (const s of shots) pages.push(await finishPage(s, filter));
     const { imagesToPdf } = await import('../export/exporter');
-    return await imagesToPdf(pages, 'a4');
+    return { bytes: await imagesToPdf(pages, 'a4'), recognize: recognize.checked };
   } finally {
     busy(false);
     for (const s of shots) URL.revokeObjectURL(s.url);

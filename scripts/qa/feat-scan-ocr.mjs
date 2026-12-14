@@ -79,6 +79,10 @@ await withServer(async () => {
     await page.locator('.ocr-bar').waitFor({ timeout: 20000 });
     await page.waitForTimeout(100);
     await snap('ocr-progress', 'распознавание с прогрессом');
+    await page.locator('.ocr-review').waitFor({ timeout: 240000 });
+    await page.waitForFunction(() => document.querySelector('.ocr-sample').getContext('2d').getImageData(0, 0, 1, 1).data[3] === 255);
+    await snap('ocr-review', 'проверка текста по оригиналу');
+    await page.locator('.modal-footer .btn-primary').click();
     await page.locator('.toast', { hasText: 'Распознано' }).waitFor({ timeout: 240000 });
     const ms = Date.now() - t0;
     const words = await page.evaluate(async () => {

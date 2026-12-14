@@ -5,6 +5,7 @@
 // scripts/copy-assets.mjs): nothing is fetched from the internet, and nothing is loaded
 // until the user asks to recognize.
 import type { CropInsets, DocPage, OcrLayer, OcrWord } from '../model';
+import { prepareImage } from './ocrImage';
 import { isNativeApp } from './native';
 
 export type OcrLang = 'rus' | 'eng' | 'spa';
@@ -15,6 +16,7 @@ export interface RawWord {
   text: string;
   bbox: { x0: number; y0: number; x1: number; y1: number };
   confidence?: number;
+  line?: number;
 }
 export interface RawResult {
   words: RawWord[];
@@ -37,12 +39,26 @@ export function toLayer(raw: RawResult, width: number, height: number, rot = 0, 
   const x = (px: number) => l + (1 - l - r) * Math.max(0, Math.min(1, px / width));
   const y = (px: number) => top + (1 - top - b) * Math.max(0, Math.min(1, px / height));
   const words: OcrWord[] = [];
+  const anchors = new Map<number, number>();
+  for (const w of raw.words) {
+    if (w.line !== undefined && (w.confidence ?? 0) >= 75 && /[\p{L}\p{N}]/u.test(w.text)) {
+      anchors.set(w.line, 1 + (anchors.get(w.line) ?? 0));
+    }
+  }
   for (const w of raw.words) {
     const t = w.text.replace(/\s+/g, ' ').trim();
-    if (!t || (w.confidence !== undefined && w.confidence < 10)) continue;
+    const score = w.confidence ?? 100;
+    // A speck can depress the score of an entire neighbouring word. Retain
+    // plausible long words in otherwise clear lines for explicit review.
+    const inText = w.line !== undefined && (anchors.get(w.line) ?? 0) >= 2 && /^\p{L}{5,}[.,!?]?$/u.test(t);
+    if (!t || !Number.isFinite(score) || score < (inText ? 10 : 30)) continue;
+    // Keep ordinary punctuation, currency and arithmetic, but not isolated
+    // borders and runs of symbols that commonly come from ruled forms.
+    if (!/[\p{L}\p{N}]/u.test(t) && (!/^[°№%€£₽$¥±=+×÷—–/.,:;!?¿¡()«»−-]{1,2}$/u.test(t) || score < 55)) continue;
     const { x0, y0, x1, y1 } = w.bbox;
     if (!(x1 > x0 && y1 > y0)) continue;
-    words.push({ t, x0: x(x0), y0: y(y0), x1: x(x1), y1: y(y1) });
+    if (!(x(x1) > x(x0) && y(y1) > y(y0))) continue;
+    words.push({ t, confidence: w.confidence, line: w.line, x0: x(x0), y0: y(y0), x1: x(x1), y1: y(y1) });
   }
   return { rot, words };
 }
@@ -62,6 +78,7 @@ export interface OcrHooks {
   existingText(page: DocPage): Promise<number>;
   onProgress?(done: number, total: number, pageNo: number): void;
   signal?: AbortSignal;
+  layerCrop?(page: DocPage): CropInsets | undefined;
 }
 
 export interface OcrReport {
@@ -105,7 +122,7 @@ export async function recognizePages(pages: { page: DocPage; no: number }[], eng
       try {
         const raw = await recognizeOne(engine, c, hooks.signal);
         if (!raw || hooks.signal?.aborted) return { layers, skipped, stopped: true };
-        const layer = toLayer(raw, c.width, c.height, page.rot, page.crop);
+        const layer = toLayer(raw, c.width, c.height, page.rot, hooks.layerCrop?.(page) ?? page.crop);
         if (layer.words.length) layers.set(page.id, layer);
       } finally {
         c.width = 0;
@@ -130,7 +147,7 @@ async function simdOk(): Promise<boolean> {
 }
 
 /** Starts the recognizer for the languages. Loads tesseract.js (and its files) only now. */
-export async function createEngine(langs: OcrLang[], onStatus?: (s: string, progress: number) => void): Promise<Engine> {
+export async function createEngine(langs: OcrLang[], onStatus?: (s: string, progress: number) => void, enhance = true): Promise<Engine> {
   const { createWorker } = await import('tesseract.js');
   const root = base();
   const core = root + ((await simdOk()) ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js');
@@ -147,10 +164,23 @@ export async function createEngine(langs: OcrLang[], onStatus?: (s: string, prog
   });
   return {
     async recognize(image) {
-      const r = await worker.recognize(image, {}, { blocks: true });
-      const words: RawWord[] = [];
-      for (const b of r.data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) for (const w of l.words) words.push({ text: w.text, bbox: w.bbox, confidence: w.confidence });
-      return { words };
+      const adjust = enhance && image instanceof HTMLCanvasElement;
+      const prepared = adjust ? prepareImage(image) : null;
+      if (adjust && !prepared) return { words: [] };
+      try {
+        const r = await worker.recognize(prepared?.canvas ?? image, {}, { blocks: true });
+        const words: RawWord[] = [];
+        let line = 0;
+        for (const b of r.data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) {
+          line++;
+          for (const w of l.words) {
+            words.push({ text: w.text, bbox: prepared?.map(w.bbox) ?? w.bbox, confidence: w.confidence, line });
+          }
+        }
+        return { words };
+      } finally {
+        if (prepared) prepared.canvas.width = 0;
+      }
     },
     terminate: async () => {
       await worker.terminate();

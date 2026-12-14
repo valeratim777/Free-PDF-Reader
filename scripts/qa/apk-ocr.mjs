@@ -42,6 +42,8 @@ try {
   for (let i = 0; i < 3; i++) await languages.nth(i).check();
   await page.evaluate(() => { window.Capacitor = { DEBUG: true, isNativePlatform: () => true }; });
   await page.locator('.modal-footer .btn-primary').click();
+  await page.locator('.ocr-review').waitFor({ timeout: 120000 });
+  await page.locator('.modal-footer .btn-primary').click();
   await page.locator('.toast', { hasText: 'Распознано' }).waitFor({ timeout: 120000 });
   await page.evaluate(() => { delete window.Capacitor; });
   for (const lang of ['rus', 'eng', 'spa']) assert.ok(requests.includes('/ocr/lang/' + lang + '.traineddata'), requests.join(', '));

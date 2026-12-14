@@ -1060,30 +1060,33 @@ export class App {
   /** Photos of paper pages → a new PDF. */
   async scan(): Promise<void> {
     if (!(await this.confirmDiscard())) return;
-    let bytes: Uint8Array | null;
+    let scan: Awaited<ReturnType<typeof scanDocument>>;
     try {
-      bytes = await scanDocument();
+      scan = await scanDocument();
     } catch (e) {
       this.reportOpenError(e);
       return;
     }
-    if (!bytes) return;
+    if (!scan) return;
+    let opened = false;
     busy(true);
     try {
       const d = new Date();
       const name = `${t('scanFileName')} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.pdf`;
-      if (await openBytes(bytes, name)) {
+      if (await openBytes(scan.bytes, name)) {
         forgetCurrent();
         store.dirty = true;
         store.emit({ kind: 'doc' });
         this.afterOpen();
         await startSession();
+        opened = true;
       }
     } catch (e) {
       this.reportOpenError(e);
     } finally {
       busy(false);
     }
+    if (opened && scan.recognize) await ocrDialog(0, true);
   }
 
   // ---------------- menus ----------------

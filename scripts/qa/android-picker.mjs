@@ -1,10 +1,11 @@
-// Run on a fresh emulator with adb and a built debug APK. All input goes through
-// Android. The WebView debugger only reads layout and verifies the rendered PDF.
+// Run on a fresh emulator with adb and a built debug APK. Android handles all
+// picker taps. The debug WebView also generates the scan and checks OCR.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { DOMParser } from '@xmldom/xmldom';
+import { scanFixture } from './scan-fixture.mjs';
 
 const app = 'io.github.valeratim777.pdfreader';
 const upgrade = process.env.UPGRADE_FROM;
@@ -81,12 +82,18 @@ function inspect(selector) {
     },
     name: document.querySelector('.file-name')?.textContent,
     pixel: canvas && Array.from(canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data),
+    layer: document.querySelector('.rendered .textLayer')?.textContent,
+    error: document.querySelector('.toast-error')?.textContent,
     text: document.body.innerText.slice(0, 1000),
     browser: navigator.userAgent,
   };
 }
 
-async function webView(selector = '#welcome .drop-zone button') {
+function webView(selector = '#welcome .drop-zone button') {
+  return evaluate(inspect, selector);
+}
+
+async function evaluate(fn, arg) {
   const response = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(3000) });
   const target = (await response.json()).find(t => t.type === 'page' && t.url.includes('localhost'));
   if (!target) return;
@@ -98,16 +105,16 @@ async function webView(selector = '#welcome .drop-zone button') {
       signal.onabort = () => reject(signal.reason);
       ws.onerror = () => reject(new Error('WebView debugger unavailable'));
       ws.onopen = () => ws.send(JSON.stringify({
-        id: 1, method: 'Runtime.evaluate', params: { expression: '(' + inspect + ')(' + JSON.stringify(selector) + ')', returnByValue: true },
+        id: 1, method: 'Runtime.evaluate', params: { expression: '(' + fn + ')(' + JSON.stringify(arg) + ')', returnByValue: true },
       }));
       ws.onmessage = ({ data }) => {
         const message = JSON.parse(data);
         if (message.id !== 1) return;
-        const value = message.result?.result?.value;
-        if (value) resolve(value);
+        if (message.result && !message.result.exceptionDetails) resolve(message.result.result.value);
         else reject(new Error(data));
       };
     });
+    if (fn !== inspect) return state;
     save('webview.json', JSON.stringify(state, null, 2));
     if (state.button) {
       state.button.x += screenX;
@@ -142,10 +149,21 @@ async function openPicker(attempt, selector) {
   return nodes;
 }
 
-async function selectFixture(nodes) {
+async function pushFixture(name, bytes) {
+  save(name, bytes);
+  const path = '/sdcard/Download/' + name;
+  // Android may report boot completion before shared storage is writable.
+  await waitFor(name + ' in Downloads', () => {
+    adb('push', out + '/' + name, path);
+    return shell('stat', '-c', '%s', path) === String(bytes.length);
+  }, 60);
+  shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + path);
+}
+
+async function selectFixture(nodes, name = file) {
   const named = (items, name) => items.find(n => n.getAttribute('text') === name || n.getAttribute('content-desc') === name);
   // A fresh device may show the navigation drawer or an empty Recents list.
-  if (!named(nodes, file)) {
+  if (!named(nodes, name)) {
     if (!named(nodes, 'Downloads')) {
       const drawer = named(nodes, 'Show roots') || nodes.find(n => n.getAttribute('class') === 'android.widget.ImageButton');
       if (!drawer) throw new Error('DocumentsUI navigation drawer unavailable');
@@ -153,8 +171,8 @@ async function selectFixture(nodes) {
     }
     tapNode(await waitFor('Downloads shortcut', () => named(picker() || [], 'Downloads')));
   }
-  const row = await waitFor(file, () => named(picker() || [], file));
-  screenshot('3-select');
+  const row = await waitFor(name, () => named(picker() || [], name));
+  screenshot(name === file ? '3-select' : '5-select-scan');
   tapNode(row);
 }
 
@@ -221,6 +239,56 @@ async function checkDebug() {
     return state?.name === file && r < 30 && g > 220 && b < 30 && a === 255;
   });
   screenshot('4-rendered');
+  await checkOcr();
+}
+
+async function checkOcr() {
+  // The shared fixture draws onto a detached canvas and embeds only the PNG.
+  const scan = 'scan-' + file;
+  const path = await scanFixture({ evaluate });
+  await pushFixture(scan, readFileSync(path));
+  const nodes = await openPicker('scan', '#topbar .bar-left button:not(.doc-only)');
+  await selectFixture(nodes, scan);
+  await waitFor('image-only PDF rendered', async () => {
+    const state = await webView();
+    return state?.name === scan && state.pixel && state.layer === '';
+  });
+  screenshot('6-scan');
+
+  await pressButton('#moreActions');
+  await waitFor('OCR menu command', () => evaluate(() => {
+    const input = document.querySelector('.command-filter input');
+    if (!input) return false;
+    input.value = 'OCR';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return document.querySelectorAll('.menu .menu-item').length === 1;
+  }));
+  await pressButton('.menu .menu-item');
+  await waitFor('all OCR languages selected', () => evaluate(() => {
+    for (const box of document.querySelectorAll('.ocr-lang input:not(:checked)')) box.click();
+    return document.querySelectorAll('.ocr-lang input:checked').length === 3;
+  }));
+  const start = Date.now();
+  await pressButton('.modal-footer .btn-primary');
+  const review = await waitFor('OCR review', async () => {
+    const state = await webView('.ocr-review');
+    return (state?.button || state?.error) && state;
+  }, 180);
+  if (review.error) throw new Error('OCR failed: ' + review.error);
+  screenshot('7-ocr-review');
+  await pressButton('.modal-footer .btn-primary');
+
+  const text = await waitFor('selectable PDF.js text after OCR', () => evaluate(() => {
+    const layer = document.querySelector('.rendered .textLayer');
+    if (!layer?.querySelector('span')) return;
+    const selection = window.getSelection();
+    selection.selectAllChildren(layer);
+    return selection.toString();
+  }));
+  save('ocr-selection.txt', text);
+  screenshot('8-ocr-selected');
+  if (!/договор/i.test(text) || !/quick/i.test(text)) throw new Error('Unexpected OCR selection: ' + text);
+  annotate('notice', 'PASS Android OCR — selected «Договор» and “quick” from ' + scan + ' in ' + (Date.now() - start) + ' ms');
 }
 
 try {
@@ -229,15 +297,9 @@ try {
   page.drawRectangle({ x: 100, y: 200, width: 200, height: 200, color: rgb(0, 1, 0) });
   page.drawText(file, { x: 40, y: 500, size: 24 });
   const pdfBytes = await pdf.save();
-  save(file, pdfBytes);
   await waitFor('emulator boot', () => shell('getprop', 'sys.boot_completed') === '1', 90);
   adb('install', '-r', upgrade ? 'previous.apk' : 'android/app/build/outputs/apk/debug/app-debug.apk');
-  // Android may report boot completion before shared storage is writable.
-  await waitFor('PDF in Downloads', () => {
-    adb('push', out + '/' + file, '/sdcard/Download/' + file);
-    return shell('stat', '-c', '%s', '/sdcard/Download/' + file) === String(pdfBytes.length);
-  }, 60);
-  shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + file);
+  await pushFixture(file, pdfBytes);
   adb('logcat', '-c');
   const android = shell('getprop', 'ro.build.version.release');
   const api = shell('getprop', 'ro.build.version.sdk');
